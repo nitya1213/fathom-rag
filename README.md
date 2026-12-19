@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
   <img src="https://img.shields.io/badge/Qdrant-DC244C?logo=qdrant&logoColor=white" alt="Qdrant">
   <img src="https://img.shields.io/badge/runs%20on-CPU%2C%20no%20API%20key-0b3954" alt="Runs on CPU, no API key">
+  <a href="https://github.com/nitya1213/fathom-rag/pkgs/container/fathom-rag"><img src="https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Docker image on ghcr.io"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="MIT license"></a>
 </p>
 
@@ -359,8 +360,20 @@ do not need Python or uv:
 ```bash
 git clone https://github.com/nitya1213/fathom-rag.git
 cd fathom-rag
-docker compose up --build        # then open http://127.0.0.1:8501
+docker compose pull              # prebuilt image from GitHub Container Registry
+docker compose up                # then open http://127.0.0.1:8501
 ```
+
+Use `docker compose up --build` instead to build the image yourself from the source.
+
+The image is published as [`ghcr.io/nitya1213/fathom-rag`](https://github.com/nitya1213/fathom-rag/pkgs/container/fathom-rag)
+for `linux/amd64`. Docker Desktop on Apple Silicon runs it through emulation.
+
+| Tag | Built from |
+|---|---|
+| `latest` | every push to `main` |
+| `2.1.0`, `2.1` | each published release |
+| `sha-<commit>` | every build, so you can pin an exact version |
 
 This starts three containers:
 

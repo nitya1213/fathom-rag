@@ -1,5 +1,6 @@
 # Qdrant server + FastAPI backend + Streamlit UI.
-#   docker compose up --build
+#   docker compose pull && docker compose up    # prebuilt image from ghcr.io
+#   docker compose up --build                    # or build it yourself
 # On first start the API downloads the embedding and reranker models (~100 MB, cached in the model_cache
 # volume) and indexes the bundled sample documents (AUTO_INGEST_SAMPLES=true).
 # Secrets (e.g. OPENAI_API_KEY) are read from the shell environment or a local .env file; never commit them.
@@ -15,6 +16,7 @@ services:
 
   api:
     build: .
+    image: ghcr.io/nitya1213/fathom-rag:latest   # `docker compose pull` fetches it; `--build` builds locally
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "8000:8000"
@@ -47,6 +49,7 @@ services:
 
   frontend:
     build: .
+    image: ghcr.io/nitya1213/fathom-rag:latest   # `docker compose pull` fetches it; `--build` builds locally
     command: ["streamlit", "run", "frontend/streamlit_app.py", "--server.port", "8501", "--server.address", "0.0.0.0",
               "--server.headless", "true", "--browser.gatherUsageStats", "false"]
     ports:
