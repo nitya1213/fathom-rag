@@ -1,0 +1,61 @@
+DATABASE SELECTION GUIDE
+
+Choosing a database is an architecture decision that is expensive to reverse, so it should be recorded
+in an Architecture Decision Record. This guide describes the main database families, the workloads they
+suit and the trade-offs between them.
+
+Relational Databases
+Relational databases are the default choice for transactional systems. They enforce schemas and
+constraints, support joins and provide ACID transactions. Online transaction processing (OLTP) workloads
+consist of many small reads and writes of individual records, such as placing an order or updating a
+customer address. Relational databases scale vertically well and can scale reads with replicas, but
+scaling writes across many machines is harder.
+
+Document Databases
+Document databases store self-describing records, usually JSON, and allow each document to have a
+different structure. They suit content management, product catalogues and event payloads whose shape
+changes often. Joins are limited, so data that is read together is usually stored together in one
+document.
+
+Key-Value Stores
+Key-value stores map a key to an opaque value and offer very low latency lookups. They are used for
+caches, session storage, feature flags and rate-limit counters. They cannot query by value, so they are
+rarely the system of record.
+
+Columnar Stores and Warehouses
+Columnar stores keep the values of each column together on disk. Analytical queries read only the
+columns they need and benefit from high compression, which makes columnar warehouses the standard choice
+for online analytical processing (OLAP): scans and aggregations over millions or billions of rows.
+
+Graph Databases
+Graph databases store nodes and relationships as first-class objects and make multi-hop traversals
+efficient. Typical uses are recommendation engines, fraud rings, network topology and knowledge graphs.
+A query such as "find all accounts within three hops of this account" is natural in a graph database and
+slow with repeated relational joins.
+
+Vector Databases
+Vector databases store embeddings and answer approximate nearest neighbour queries: given a query vector,
+return the most similar stored vectors. They are a core component of semantic search and retrieval
+augmented generation. They usually complement rather than replace a relational database, because they
+are optimised for similarity search, not for transactions. The Embeddings and Vector Search guide explains
+the indexing methods and the Vector Database Comparison describes the product categories.
+
+OLTP Versus OLAP
+OLTP systems handle many short transactions on current data and are optimised for write throughput and
+low latency. OLAP systems handle fewer, long-running queries over large volumes of historical data and
+are optimised for scans and aggregations. Most organisations run both and move data from OLTP systems
+into an OLAP warehouse with a data pipeline.
+
+The CAP Theorem
+The CAP theorem states that during a network partition a distributed database must choose between
+consistency and availability. A CP system refuses some requests to keep all replicas consistent, while
+an AP system keeps answering but may return stale data until the partition heals. Without a partition,
+the practical trade-off is between consistency and latency.
+
+Decision Checklist
+Before choosing a database, answer these questions: What are the dominant access patterns? Are
+multi-record transactions required? What are the expected data volume and growth rate? What latency is
+acceptable? Does the team already operate a similar system? Prefer a technology the team already runs
+well unless the workload clearly requires something different.
+
+Synthetic document created for a demonstration knowledge base.

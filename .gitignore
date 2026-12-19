@@ -1,0 +1,39 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Runtime state (rebuilt by setup.ps1 / scripts/ingest_documents.py)
+data/app.db*
+data/qdrant/
+data/uploads/
+data/graph/
+data/kb/
+data/*.log
+logs/
+
+# Evaluation: keep the published reports, not every run
+data/evaluation_results/*
+!data/evaluation_results/report_*.md
+!data/evaluation_results/latest.json
+
+# Local only
+data/_legacy_mac/
+docs/interview_guide.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

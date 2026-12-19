@@ -1,0 +1,49 @@
+DATA QUALITY FRAMEWORK
+
+Data quality determines whether analytical results can be trusted. This framework defines the quality
+dimensions, the rule catalogue, the severity levels and the process for handling data quality incidents.
+It applies to every table in the silver and gold layers of the analytics platform.
+
+Quality Dimensions
+Data quality is measured along six dimensions. Completeness is the share of required values that are
+present. Accuracy is the degree to which values match the real-world facts they describe. Consistency
+means the same fact has the same value in every system and table. Timeliness, also called freshness,
+measures whether data is available when it is needed. Validity means values conform to the expected
+format, type and range. Uniqueness means each real-world entity is recorded only once.
+
+Rule Catalogue
+Each check has an identifier, a dimension and a severity.
+DQ-001 Primary key columns must not be null. Dimension: completeness. Severity: critical.
+DQ-002 Primary keys must be unique within a table. Dimension: uniqueness. Severity: critical.
+DQ-003 Monetary amounts must not be negative unless the record is a refund. Dimension: validity. Severity: critical.
+DQ-004 Every foreign key must match a row in the referenced dimension table. Dimension: consistency. Severity: warning.
+DQ-005 A table must have received new data within the last 24 hours. Dimension: timeliness. Severity: critical.
+DQ-006 Daily row counts must stay within 30% of the trailing 7-day average. Dimension: completeness. Severity: warning.
+DQ-007 Email addresses and country codes must match the expected format. Dimension: validity. Severity: info.
+DQ-008 Totals in gold tables must reconcile with the silver layer within 0.5%. Dimension: accuracy. Severity: critical.
+
+Severity Levels
+A critical failure blocks the promotion of data from the silver layer to the gold layer and pages the
+on-call data engineer. The previous version of the gold table stays in place, so dashboards keep showing
+the last good data and display a stale-data banner instead of publishing incorrect figures.
+A warning is logged, promotion continues, and a ticket must be resolved within 2 business days.
+An info finding is recorded for trend analysis only.
+
+Thresholds
+Key business columns must be at least 99.5% complete. Any table that has not received new data for more
+than 24 hours is considered stale. The data quality score of a table is the share of its checks that
+passed in the latest run, and tables with a score below 95% are flagged in the data catalogue.
+
+Incident Process
+When a critical check fails, the on-call engineer acknowledges the alert, identifies the affected
+downstream tables and dashboards using lineage, and informs their owners. If a critical failure is not
+resolved within 4 hours, it is escalated to the data platform lead and handled as an incident under the
+operational incident policy. The root cause and the prevention actions are recorded in a post-incident
+review.
+
+Roles
+Every dataset has a data owner, who is accountable for its quality and decides who may access it, and a
+data steward, who maintains the rule definitions and investigates failures. Data engineers implement the
+checks in the pipeline.
+
+Synthetic document created for a demonstration knowledge base.

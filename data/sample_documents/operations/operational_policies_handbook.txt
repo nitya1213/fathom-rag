@@ -1,0 +1,49 @@
+OPERATIONAL POLICIES HANDBOOK
+
+This handbook contains the operational policies that apply to all teams that build or run production
+systems and to all employees who approve spending or access. Policies are reviewed once a year by the
+operations committee.
+
+Incident Severity Levels
+SEV1: complete outage of a customer-facing service, or a confirmed breach of customer data. Response
+within 15 minutes, status updates every 30 minutes, incident commander assigned immediately.
+SEV2: major degradation of a customer-facing service or failure of a critical internal system, with a
+workaround or partial service available. Response within 1 hour, status updates every 2 hours.
+SEV3: minor issue affecting a small number of users or an internal tool. Response within 1 business day.
+SEV4: cosmetic issue or question with no business impact. Handled in the normal backlog.
+A post-incident review is completed within 5 business days for every SEV1 and SEV2 incident. Reviews are
+blameless: they focus on how the system and process allowed the failure, not on who made a mistake.
+
+Change Management
+Every change to a production system is classified as standard, normal or emergency. Standard changes are
+pre-approved, low-risk and repeatable, such as routine certificate renewals, and follow a documented
+procedure. Normal changes are reviewed and approved by the Change Advisory Board (CAB), which meets weekly.
+Emergency changes fix an active incident; they may be approved by the incident commander and are reviewed
+by the CAB at its next meeting. Every change has a tested rollback plan.
+
+Change Freeze
+No normal changes are deployed during the last two weeks of the fiscal year, when financial closing takes
+place. Only standard and emergency changes are allowed during the freeze.
+
+On-Call
+Each production service has an on-call rotation in which engineers serve one-week shifts. The on-call
+engineer acknowledges a page within 5 minutes and escalates to the secondary on-call engineer if they cannot
+resolve the issue within 30 minutes.
+
+Access Control
+Access follows the principle of least privilege: people receive only the access needed for their current
+role. Access to production systems and confidential data is reviewed quarterly by the system owner, and
+access is revoked within 24 hours when an employee leaves or changes role. Shared accounts are not
+permitted, and administrative access requires multi-factor authentication.
+
+Expense Approval
+Expenses up to 1,000 are approved by the employee's manager. Expenses above 1,000 and up to 10,000 require
+approval by the department head. Expenses above 10,000 require approval by the finance director. Splitting
+an expense into smaller amounts to avoid a higher approval level is not permitted.
+
+Business Continuity
+Critical systems have a documented recovery time objective (RTO), the maximum acceptable downtime, and a
+recovery point objective (RPO), the maximum acceptable data loss measured in time. Backups of critical data
+are tested by performing a restore at least once per quarter.
+
+Synthetic document created for a demonstration knowledge base.

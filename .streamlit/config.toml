@@ -1,0 +1,6 @@
+# Read by `streamlit run` from the project root.
+[server]
+headless = true  # no first-run email prompt; run.ps1 opens the browser instead
+
+[browser]
+gatherUsageStats = false

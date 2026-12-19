@@ -1,0 +1,109 @@
+{
+  "description": "Analytical questions over data/structured/retail_sales.csv. expected_value and expected_label are produced by the independent pandas functions in scripts/analytics_reference.py (python scripts/validate_eval_dataset.py --write-analytics) and are checked against the analytics engine by the test suite and the evaluation runner.",
+  "dataset": "data/structured/retail_sales.csv",
+  "tolerance": 0.01,
+  "questions": [
+    {
+      "id": "A01",
+      "question": "What was the total revenue in 2025?",
+      "unit": "currency",
+      "calculation": "sum(revenue) for rows with date in 2025-01-01..2025-12-31",
+      "expected_value": 41521858.23
+    },
+    {
+      "id": "A02",
+      "question": "Which region had the highest total profit?",
+      "unit": "currency",
+      "calculation": "profit = revenue - cost; sum(profit) per region; the region with the maximum",
+      "expected_value": 3593970.86,
+      "expected_label": "West"
+    },
+    {
+      "id": "A03",
+      "question": "What was the conversion rate of the Online channel?",
+      "unit": "percent",
+      "calculation": "sum(orders) / sum(sessions) x 100 for channel = Online",
+      "expected_value": 3.15
+    },
+    {
+      "id": "A04",
+      "question": "What share of total revenue came from the Electronics category?",
+      "unit": "percent",
+      "calculation": "sum(revenue) for category = Electronics / sum(revenue) over all rows x 100",
+      "expected_value": 65.96
+    },
+    {
+      "id": "A05",
+      "question": "Compare total units sold in Q3 2025 and Q4 2025.",
+      "unit": "units",
+      "calculation": "sum(units_sold) for 2025-10-01..2025-12-31 minus sum(units_sold) for 2025-07-01..2025-09-30",
+      "expected_value": 19693.0
+    },
+    {
+      "id": "A06",
+      "question": "What was the average order value for Enterprise customers?",
+      "unit": "currency",
+      "calculation": "sum(revenue) / sum(orders) for customer_segment = Enterprise",
+      "expected_value": 587.52
+    },
+    {
+      "id": "A07",
+      "question": "Which product category had the lowest profit margin?",
+      "unit": "percent",
+      "calculation": "sum(revenue - cost) / sum(revenue) x 100 per category; the category with the minimum",
+      "expected_value": 25.73,
+      "expected_label": "Electronics"
+    },
+    {
+      "id": "A08",
+      "question": "How many distinct products are in the dataset?",
+      "unit": "count",
+      "calculation": "count(distinct product)",
+      "expected_value": 9.0
+    },
+    {
+      "id": "A09",
+      "question": "What were the total units sold of Laptop in March 2025?",
+      "unit": "units",
+      "calculation": "sum(units_sold) for product = Laptop and date in 2025-03-01..2025-03-31 (date = week start)",
+      "expected_value": 935.0
+    },
+    {
+      "id": "A10",
+      "question": "Which month had the highest total revenue?",
+      "unit": "currency",
+      "calculation": "sum(revenue) per calendar month of the week-start date; the month with the maximum",
+      "expected_value": 6009323.56,
+      "expected_label": "2025-12"
+    },
+    {
+      "id": "A11",
+      "question": "What was the average monthly revenue in 2025?",
+      "unit": "currency",
+      "calculation": "sum(revenue) per month for 2025, then the mean of the 12 monthly totals",
+      "expected_value": 3460154.85
+    },
+    {
+      "id": "A12",
+      "question": "Which customer segment had the highest average order value?",
+      "unit": "currency",
+      "calculation": "sum(revenue) / sum(orders) per customer_segment; the segment with the maximum",
+      "expected_value": 587.52,
+      "expected_label": "Enterprise"
+    },
+    {
+      "id": "A13",
+      "question": "What were the total orders in the North region in December 2025?",
+      "unit": "count",
+      "calculation": "sum(orders) for region = North and date in 2025-12-01..2025-12-31",
+      "expected_value": 7676.0
+    },
+    {
+      "id": "A14",
+      "question": "What was the profit margin of the In-Store channel in Q2 2025?",
+      "unit": "percent",
+      "calculation": "sum(revenue - cost) / sum(revenue) x 100 for channel = In-Store and date in 2025-04-01..2025-06-30",
+      "expected_value": 30.13
+    }
+  ]
+}

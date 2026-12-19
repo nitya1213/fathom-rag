@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.git
+data/app.db*
+data/qdrant
+data/uploads
+data/graph
+data/evaluation_results
+tests
+docs

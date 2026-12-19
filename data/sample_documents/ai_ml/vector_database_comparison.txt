@@ -1,0 +1,49 @@
+VECTOR DATABASE COMPARISON
+
+This comparison describes the categories of vector storage available for semantic search and retrieval
+augmented generation and the criteria used to choose between them. It compares categories rather than
+specific products, because individual products change quickly.
+
+Categories of Vector Storage
+Embedded libraries run inside the application process and keep the index in memory or in local files.
+They are the fastest way to prototype and add no infrastructure, but they offer no replication and are
+limited to a single machine.
+
+Relational database extensions add a vector column type and similarity search to an existing relational
+database. They let teams store vectors next to the business data, use SQL filters and transactions, and
+avoid running a new system. They suit collections up to a few million vectors.
+
+Dedicated vector databases are standalone services built for similarity search. They provide ANN indexes,
+metadata filtering, horizontal scaling and replication, and they suit large collections and high query
+volumes.
+
+Managed vector services are dedicated vector databases operated by a cloud provider. They remove
+operational work in exchange for higher cost and less control over data location.
+
+Selection Criteria
+The main criteria are collection size and growth, query latency and throughput, the need for metadata
+filtering, update frequency, hybrid keyword and vector search support, operational effort, cost and data
+residency requirements.
+
+Filtering Behaviour
+Filtering strategy strongly affects result quality. With pre-filtering, the filter is applied during the
+search and the system returns k results that all satisfy the filter. With post-filtering, the system first
+retrieves the k nearest vectors and then removes those that fail the filter, so a selective filter can
+leave fewer than k results or none at all. Systems that need access-control filters should use
+pre-filtering.
+
+Index Types
+Most dedicated vector databases offer HNSW, which supports incremental inserts and has excellent recall at
+low latency, but holds the graph in memory. IVF-based indexes use less memory but need periodic retraining
+when the data changes substantially. Collections that change continuously therefore favour HNSW, while very
+large and mostly static collections may favour IVF with product quantisation.
+
+Recommendations
+For prototypes and collections under about one million vectors, an embedded library or a relational
+database extension is usually sufficient. Teams that already run a relational database and need
+transactional consistency should start with the extension. Dedicated or managed vector databases are
+appropriate when collections exceed tens of millions of vectors, when query volume is high, or when
+advanced filtering and replication are required. Whatever the choice, the index must be rebuilt when the
+embedding model changes, so the original documents must always be kept.
+
+Synthetic document created for a demonstration knowledge base.

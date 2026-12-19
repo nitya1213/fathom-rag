@@ -1,0 +1,47 @@
+EXPERIMENTATION AND A/B TESTING STANDARDS
+
+Experiments are the most reliable way to learn whether a change causes an improvement. These standards
+apply to product, pricing, marketing and model changes that are evaluated with randomised experiments.
+
+Hypothesis and Metrics
+Every experiment starts with a written hypothesis that names the change, the expected effect and the
+primary metric. There is exactly one primary metric, chosen before the test starts, plus a small number of
+secondary metrics and guardrail metrics. Guardrail metrics, such as page load time, error rate or refund
+rate, must not get worse even if the primary metric improves.
+
+Statistical Settings
+Experiments use a significance level (alpha) of 0.05 and a statistical power of 0.8. The p-value is the
+probability of observing a difference at least as large as the measured one if the change had no real
+effect; a result is statistically significant when the p-value is below 0.05. Statistical significance
+does not mean the effect is large enough to matter, so results are reported with confidence intervals
+and the practical effect size.
+
+Sample Size
+The required sample size is calculated before launch from the baseline rate, the minimum detectable effect
+(MDE) and the statistical settings. For a baseline conversion rate of 10% and an MDE of 1 percentage point
+(from 10% to 11%), each variant needs about 14,800 users. Smaller effects need much larger samples: halving
+the MDE roughly quadruples the required sample size.
+
+Duration
+Every experiment runs for at least one full week, even if the sample size is reached sooner, so that
+weekday and weekend behaviour are both included. The planned duration is fixed in advance.
+
+Avoiding Common Mistakes
+Peeking means checking results repeatedly and stopping as soon as they look significant; it greatly
+increases the false positive rate, so experiments are not stopped early unless a guardrail metric is
+breached. The novelty effect is a temporary change in behaviour because users react to something new;
+long-running effects are confirmed by looking at results over time. Testing many metrics or segments
+increases the chance of false positives, so secondary findings are treated as hypotheses for new tests.
+
+Sample Ratio Mismatch
+A sample ratio mismatch (SRM) occurs when the observed split of users between variants differs from the
+planned split, for example 52/48 instead of 50/50 with large samples. SRM is tested with a chi-squared test,
+and if the p-value is below 0.001 the results are considered invalid because the assignment or logging is
+broken.
+
+Decision and Documentation
+After the test, the owner records the result, the decision (ship, iterate or stop) and the learnings in the
+experiment log. Negative and inconclusive results are recorded as well, because they prevent other teams
+from repeating the same test.
+
+Synthetic document created for a demonstration knowledge base.

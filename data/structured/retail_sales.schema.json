@@ -1,0 +1,147 @@
+{
+  "name": "Retail Sales",
+  "synthetic": true,
+  "description": "Synthetic weekly retail sales for 2025 by region, sales channel, product category, product and customer segment. Each row is one week of sales for one combination; the date is the Monday that starts the week, and weeks are assigned to months and quarters by that date.",
+  "date_column": "date",
+  "granularity": "week",
+  "dimensions": {
+    "region": {
+      "label": "Region",
+      "synonyms": [
+        "regions",
+        "area",
+        "areas",
+        "territory"
+      ]
+    },
+    "channel": {
+      "label": "Channel",
+      "synonyms": [
+        "channels",
+        "sales channel"
+      ]
+    },
+    "category": {
+      "label": "Category",
+      "synonyms": [
+        "categories",
+        "product category",
+        "product line"
+      ]
+    },
+    "product": {
+      "label": "Product",
+      "synonyms": [
+        "products",
+        "item",
+        "items",
+        "sku"
+      ]
+    },
+    "customer_segment": {
+      "label": "Customer segment",
+      "synonyms": [
+        "segment",
+        "segments",
+        "customer type"
+      ]
+    }
+  },
+  "measures": {
+    "revenue": {
+      "label": "Revenue",
+      "unit": "currency",
+      "synonyms": [
+        "sales",
+        "turnover",
+        "income"
+      ]
+    },
+    "cost": {
+      "label": "Cost",
+      "unit": "currency",
+      "synonyms": [
+        "costs",
+        "cost of goods",
+        "cogs"
+      ]
+    },
+    "units_sold": {
+      "label": "Units sold",
+      "unit": "units",
+      "synonyms": [
+        "units",
+        "quantity",
+        "volume"
+      ]
+    },
+    "orders": {
+      "label": "Orders",
+      "unit": "count",
+      "synonyms": [
+        "order",
+        "transactions",
+        "purchases"
+      ]
+    },
+    "sessions": {
+      "label": "Sessions",
+      "unit": "count",
+      "synonyms": [
+        "session",
+        "visits",
+        "traffic",
+        "footfall"
+      ],
+      "description": "Website sessions for the Online channel and store visits for the In-Store channel."
+    }
+  },
+  "derived_measures": {
+    "profit": {
+      "label": "Profit",
+      "unit": "currency",
+      "type": "difference",
+      "minuend": "revenue",
+      "subtrahend": "cost",
+      "synonyms": [
+        "gross profit",
+        "margin amount"
+      ]
+    },
+    "profit_margin": {
+      "label": "Profit margin",
+      "unit": "percent",
+      "type": "ratio",
+      "numerator": "profit",
+      "denominator": "revenue",
+      "synonyms": [
+        "margin",
+        "gross margin",
+        "profitability"
+      ]
+    },
+    "conversion_rate": {
+      "label": "Conversion rate",
+      "unit": "percent",
+      "type": "ratio",
+      "numerator": "orders",
+      "denominator": "sessions",
+      "synonyms": [
+        "conversion",
+        "conversions"
+      ]
+    },
+    "average_order_value": {
+      "label": "Average order value",
+      "unit": "currency",
+      "type": "ratio",
+      "numerator": "revenue",
+      "denominator": "orders",
+      "synonyms": [
+        "aov",
+        "order value",
+        "basket size"
+      ]
+    }
+  }
+}

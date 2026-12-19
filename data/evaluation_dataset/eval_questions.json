@@ -1,0 +1,2331 @@
+{
+  "description": "Generic multi-domain RAG evaluation set: 80 questions over 29 synthetic documents (technology, AI/ML, business, operations) and a synthetic retail sales dataset. Evidence texts are verbatim excerpts of the documents (compared after whitespace and Markdown normalisation). relevant_chunk_ids are written by scripts/validate_eval_dataset.py --write-chunk-ids for the current chunking settings; the evaluation runner always re-resolves chunks from the evidence texts.",
+  "version": 2,
+  "documents": {
+    "TECH-01": {
+      "file": "technology/python_programming_guide.md",
+      "title": "Python Programming Guide",
+      "domain": "technology"
+    },
+    "TECH-02": {
+      "file": "technology/sql_and_relational_databases.md",
+      "title": "SQL and Relational Databases",
+      "domain": "technology"
+    },
+    "TECH-03": {
+      "file": "technology/database_selection_guide.txt",
+      "title": "Database Selection Guide",
+      "domain": "technology"
+    },
+    "TECH-04": {
+      "file": "technology/rest_api_design_standards.md",
+      "title": "REST API Design Standards",
+      "domain": "technology"
+    },
+    "TECH-05": {
+      "file": "technology/software_architecture_patterns.pdf",
+      "title": "Software Architecture Patterns",
+      "domain": "technology"
+    },
+    "TECH-06": {
+      "file": "technology/cloud_computing_fundamentals.md",
+      "title": "Cloud Computing Fundamentals",
+      "domain": "technology"
+    },
+    "TECH-07": {
+      "file": "technology/data_engineering_pipelines.md",
+      "title": "Data Engineering Pipelines",
+      "domain": "technology"
+    },
+    "TECH-08": {
+      "file": "technology/data_quality_framework.txt",
+      "title": "Data Quality Framework",
+      "domain": "technology"
+    },
+    "AI-01": {
+      "file": "ai_ml/machine_learning_fundamentals.md",
+      "title": "Machine Learning Fundamentals",
+      "domain": "ai_ml"
+    },
+    "AI-02": {
+      "file": "ai_ml/classification_and_regression.md",
+      "title": "Classification and Regression",
+      "domain": "ai_ml"
+    },
+    "AI-03": {
+      "file": "ai_ml/model_evaluation_metrics.pdf",
+      "title": "Model Evaluation Metrics",
+      "domain": "ai_ml"
+    },
+    "AI-04": {
+      "file": "ai_ml/nlp_fundamentals.md",
+      "title": "Natural Language Processing Fundamentals",
+      "domain": "ai_ml"
+    },
+    "AI-05": {
+      "file": "ai_ml/embeddings_and_vector_search.md",
+      "title": "Embeddings and Vector Search",
+      "domain": "ai_ml"
+    },
+    "AI-06": {
+      "file": "ai_ml/large_language_models.md",
+      "title": "Large Language Models",
+      "domain": "ai_ml"
+    },
+    "AI-07": {
+      "file": "ai_ml/retrieval_augmented_generation.md",
+      "title": "Retrieval Augmented Generation",
+      "domain": "ai_ml"
+    },
+    "AI-08": {
+      "file": "ai_ml/vector_database_comparison.txt",
+      "title": "Vector Database Comparison",
+      "domain": "ai_ml"
+    },
+    "AI-09": {
+      "file": "ai_ml/ai_system_evaluation.md",
+      "title": "AI System Evaluation",
+      "domain": "ai_ml"
+    },
+    "BIZ-01": {
+      "file": "business/business_kpi_handbook.md",
+      "title": "Business KPI Handbook",
+      "domain": "business"
+    },
+    "BIZ-02": {
+      "file": "business/revenue_and_profitability_analysis.pdf",
+      "title": "Revenue and Profitability Analysis",
+      "domain": "business"
+    },
+    "BIZ-03": {
+      "file": "business/customer_analytics_and_retention.md",
+      "title": "Customer Analytics and Retention",
+      "domain": "business"
+    },
+    "BIZ-04": {
+      "file": "business/marketing_analytics_guide.md",
+      "title": "Marketing Analytics Guide",
+      "domain": "business"
+    },
+    "BIZ-05": {
+      "file": "business/experimentation_and_ab_testing.txt",
+      "title": "Experimentation and A/B Testing Standards",
+      "domain": "business"
+    },
+    "BIZ-06": {
+      "file": "business/reporting_and_data_visualization.md",
+      "title": "Reporting and Data Visualization Standards",
+      "domain": "business"
+    },
+    "OPS-01": {
+      "file": "operations/business_process_management.md",
+      "title": "Business Process Management",
+      "domain": "operations"
+    },
+    "OPS-02": {
+      "file": "operations/operational_policies_handbook.txt",
+      "title": "Operational Policies Handbook",
+      "domain": "operations"
+    },
+    "OPS-03": {
+      "file": "operations/workflow_documentation_standards.md",
+      "title": "Workflow Documentation Standards",
+      "domain": "operations"
+    },
+    "OPS-04": {
+      "file": "operations/project_planning_and_delivery.pdf",
+      "title": "Project Planning and Delivery",
+      "domain": "operations"
+    },
+    "OPS-05": {
+      "file": "operations/risk_management_framework.md",
+      "title": "Risk Management Framework",
+      "domain": "operations"
+    },
+    "OPS-06": {
+      "file": "operations/decision_making_frameworks.md",
+      "title": "Decision-Making Frameworks",
+      "domain": "operations"
+    }
+  },
+  "analytics_questions": "data/evaluation_dataset/analytics_questions.json",
+  "questions": [
+    {
+      "id": "Q01",
+      "category": "factual",
+      "domain": "technology",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What are the default and maximum page sizes for paginated API collections?",
+      "expected_answer": "Collections use a default page size of 50 items and a maximum page size of 200 items.",
+      "relevant_document_ids": [
+        "TECH-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-04",
+          "text": "The default page size is 50 items and the maximum page size is 200 items."
+        }
+      ],
+      "answer_keywords": [
+        "50",
+        "200"
+      ],
+      "relevant_chunk_ids": [
+        "7d6ab7c0-befb-5a02-b15a-3943f7ba4567"
+      ]
+    },
+    {
+      "id": "Q02",
+      "category": "factual",
+      "domain": "technology",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "How long does the server keep an Idempotency-Key after receiving it?",
+      "expected_answer": "The server stores the Idempotency-Key for 24 hours and returns the original response if the same key is sent again.",
+      "relevant_document_ids": [
+        "TECH-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-04",
+          "text": "the server stores the key for 24 hours and returns the original response if the same key is sent again"
+        }
+      ],
+      "answer_keywords": [
+        "24 hours"
+      ],
+      "relevant_chunk_ids": [
+        "6ce52c99-c136-5ef4-b1f4-29d1a8dbb563"
+      ]
+    },
+    {
+      "id": "Q03",
+      "category": "factual",
+      "domain": "technology",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What completeness level must key business columns meet under the data quality framework?",
+      "expected_answer": "Key business columns must be at least 99.5% complete.",
+      "relevant_document_ids": [
+        "TECH-08"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-08",
+          "text": "Key business columns must be at least 99.5% complete."
+        }
+      ],
+      "answer_keywords": [
+        "99.5%"
+      ],
+      "relevant_chunk_ids": [
+        "ed01cb79-e80b-5a6a-9857-407a0319ab2c"
+      ]
+    },
+    {
+      "id": "Q04",
+      "category": "factual",
+      "domain": "technology",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "How many times is a failed pipeline task retried before the pipeline is marked as failed?",
+      "expected_answer": "A failed task is retried 3 times with exponential backoff; after that the pipeline is marked as failed and the on-call engineer is alerted.",
+      "relevant_document_ids": [
+        "TECH-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-07",
+          "text": "A failed task is retried 3 times with exponential backoff before the pipeline is marked as failed"
+        }
+      ],
+      "answer_keywords": [
+        "3",
+        "exponential backoff"
+      ],
+      "relevant_chunk_ids": [
+        "4e66d412-f259-589e-9848-2aee49efa482"
+      ]
+    },
+    {
+      "id": "Q05",
+      "category": "factual",
+      "domain": "technology",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "When does a circuit breaker open, and when does it test whether the dependency has recovered?",
+      "expected_answer": "The circuit breaker opens after 5 consecutive failures and moves to a half-open state after 30 seconds to test whether the dependency has recovered.",
+      "relevant_document_ids": [
+        "TECH-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-05",
+          "text": "it opens after 5 consecutive failures, rejects calls immediately while open, and moves to a half-open state after 30 seconds"
+        }
+      ],
+      "answer_keywords": [
+        "5",
+        "30 seconds"
+      ],
+      "relevant_chunk_ids": [
+        "00a935ef-ceb6-50cc-b117-7d7d06e79313"
+      ]
+    },
+    {
+      "id": "Q06",
+      "category": "factual",
+      "domain": "ai_ml",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What does the HNSW parameter M control and what is its typical value?",
+      "expected_answer": "M sets the number of connections per node in the HNSW graph; it is typically 16.",
+      "relevant_document_ids": [
+        "AI-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-05",
+          "text": "The parameter M sets the number of connections per node, typically 16"
+        }
+      ],
+      "answer_keywords": [
+        "connections",
+        "16"
+      ],
+      "relevant_chunk_ids": [
+        "ed760182-d8ff-59fe-b893-4fe74066df0b"
+      ]
+    },
+    {
+      "id": "Q07",
+      "category": "factual",
+      "domain": "ai_ml",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What value is the BM25 length-normalisation parameter b usually set to?",
+      "expected_answer": "The parameter b, which controls document length normalisation, is usually set to 0.75.",
+      "relevant_document_ids": [
+        "AI-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-04",
+          "text": "the parameter b controls this normalisation and is usually set to 0.75"
+        }
+      ],
+      "answer_keywords": [
+        "0.75"
+      ],
+      "relevant_chunk_ids": [
+        "c9f79e6c-b022-5f73-b079-a94cbe818b19"
+      ]
+    },
+    {
+      "id": "Q08",
+      "category": "factual",
+      "domain": "ai_ml",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "How many folds are used by default in k-fold cross-validation?",
+      "expected_answer": "Five folds (k = 5) is the default.",
+      "relevant_document_ids": [
+        "AI-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-01",
+          "text": "Five folds (k = 5) is the default."
+        }
+      ],
+      "answer_keywords": [
+        "5"
+      ],
+      "relevant_chunk_ids": [
+        "e5a9c7d6-7d10-5454-a713-9420dce43786"
+      ]
+    },
+    {
+      "id": "Q09",
+      "category": "factual",
+      "domain": "business",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What LTV to CAC ratio should a healthy business target?",
+      "expected_answer": "A healthy business targets an LTV:CAC ratio of at least 3:1; below 1:1 each new customer destroys value.",
+      "relevant_document_ids": [
+        "BIZ-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-01",
+          "text": "A healthy business targets an LTV:CAC ratio of at least 3:1."
+        }
+      ],
+      "answer_keywords": [
+        "3:1"
+      ],
+      "relevant_chunk_ids": [
+        "42d0ee63-f97b-5f4b-8b4e-3d2e53bb3ddc"
+      ]
+    },
+    {
+      "id": "Q10",
+      "category": "factual",
+      "domain": "business",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What is the minimum duration of an A/B test, even if the sample size is reached sooner?",
+      "expected_answer": "Every experiment runs for at least one full week so that weekday and weekend behaviour are both included.",
+      "relevant_document_ids": [
+        "BIZ-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-05",
+          "text": "Every experiment runs for at least one full week, even if the sample size is reached sooner"
+        }
+      ],
+      "answer_keywords": [
+        "one full week"
+      ],
+      "relevant_chunk_ids": [
+        "085614b9-3660-52f7-a77f-76b6a0c4aa47"
+      ]
+    },
+    {
+      "id": "Q11",
+      "category": "factual",
+      "domain": "business",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What return on ad spend are paid campaigns expected to reach?",
+      "expected_answer": "Paid campaigns are expected to reach a ROAS of at least 3; campaigns below that target for two consecutive months are paused and reviewed.",
+      "relevant_document_ids": [
+        "BIZ-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-04",
+          "text": "Paid campaigns are expected to reach a ROAS of at least 3"
+        }
+      ],
+      "answer_keywords": [
+        "3",
+        "two consecutive months"
+      ],
+      "relevant_chunk_ids": [
+        "e1878479-9331-5f67-b59b-6cb3c078e315"
+      ]
+    },
+    {
+      "id": "Q12",
+      "category": "factual",
+      "domain": "operations",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "Who must approve an expense of 5,000?",
+      "expected_answer": "The department head, because expenses above 1,000 and up to 10,000 require department head approval.",
+      "relevant_document_ids": [
+        "OPS-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-02",
+          "text": "Expenses above 1,000 and up to 10,000 require approval by the department head."
+        }
+      ],
+      "answer_keywords": [
+        "department head"
+      ],
+      "relevant_chunk_ids": [
+        "b4f620fa-a614-5b62-8923-badc1aafaa40"
+      ]
+    },
+    {
+      "id": "Q13",
+      "category": "factual",
+      "domain": "operations",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "How quickly must the on-call engineer acknowledge a page?",
+      "expected_answer": "Within 5 minutes; the engineer escalates to the secondary on-call if the issue is not resolved within 30 minutes.",
+      "relevant_document_ids": [
+        "OPS-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-02",
+          "text": "The on-call engineer acknowledges a page within 5 minutes"
+        }
+      ],
+      "answer_keywords": [
+        "5 minutes"
+      ],
+      "relevant_chunk_ids": [
+        "498090cd-6ca0-5fab-809b-e9e6e5ad8531"
+      ]
+    },
+    {
+      "id": "Q14",
+      "category": "factual",
+      "domain": "operations",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "How often must workflow documents such as SOPs be reviewed?",
+      "expected_answer": "At least every 12 months, and immediately after a process change or an incident that revealed a gap.",
+      "relevant_document_ids": [
+        "OPS-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-03",
+          "text": "Every document is reviewed at least every 12 months"
+        }
+      ],
+      "answer_keywords": [
+        "12 months"
+      ],
+      "relevant_chunk_ids": [
+        "d5e2a8e0-4cd5-5710-bba8-81fc2dfd52c6"
+      ]
+    },
+    {
+      "id": "Q15",
+      "category": "factual",
+      "domain": "technology",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What CPU utilisation does the default autoscaling policy target?",
+      "expected_answer": "The default autoscaling policy keeps average CPU utilisation near a 70% target.",
+      "relevant_document_ids": [
+        "TECH-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-06",
+          "text": "the default policy keeps average CPU utilisation near a 70% target"
+        }
+      ],
+      "answer_keywords": [
+        "70%"
+      ],
+      "relevant_chunk_ids": [
+        "951269d2-6a08-5db1-87e2-f4d6a27b9e08"
+      ]
+    },
+    {
+      "id": "Q16",
+      "category": "conceptual",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Why do large language models hallucinate?",
+      "expected_answer": "Because they generate plausible continuations rather than looking facts up, and their training data has a cut-off date after which they know nothing.",
+      "relevant_document_ids": [
+        "AI-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-06",
+          "text": "LLMs hallucinate because they generate plausible continuations rather than looking facts up"
+        }
+      ],
+      "answer_keywords": [
+        "plausible",
+        "cut-off"
+      ],
+      "relevant_chunk_ids": [
+        "8756eb06-2dec-5277-ac70-8d0ea6c083de"
+      ]
+    },
+    {
+      "id": "Q17",
+      "category": "conceptual",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What is data leakage in machine learning and why is it dangerous?",
+      "expected_answer": "Data leakage happens when information that would not be available at prediction time influences training, for example features derived from the target or scalers fitted on the full dataset. It produces excellent offline metrics that collapse in production.",
+      "relevant_document_ids": [
+        "AI-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-01",
+          "text": "Data leakage happens when information that would not be available at prediction time influences training."
+        },
+        {
+          "doc_id": "AI-01",
+          "text": "Leakage produces excellent offline metrics that collapse in production"
+        }
+      ],
+      "answer_keywords": [
+        "prediction time",
+        "production"
+      ],
+      "relevant_chunk_ids": [
+        "499e93f9-fead-5182-900f-f1cec63e9a55"
+      ]
+    },
+    {
+      "id": "Q18",
+      "category": "conceptual",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Why can a LEFT JOIN followed by a WHERE condition on the right table behave like an inner join?",
+      "expected_answer": "Because the rows filled with NULLs for unmatched right-table rows are filtered out by the WHERE condition; such conditions belong in the ON clause.",
+      "relevant_document_ids": [
+        "TECH-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-02",
+          "text": "silently behaves like an inner join, because the rows filled with NULLs are filtered out"
+        }
+      ],
+      "answer_keywords": [
+        "NULL",
+        "ON clause"
+      ],
+      "relevant_chunk_ids": [
+        "185973f6-1eaa-5832-b05d-23b1ad4ef4ae"
+      ]
+    },
+    {
+      "id": "Q19",
+      "category": "conceptual",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What does the CAP theorem say about distributed databases?",
+      "expected_answer": "During a network partition a distributed database must choose between consistency and availability: a CP system refuses some requests, an AP system keeps answering but may return stale data.",
+      "relevant_document_ids": [
+        "TECH-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-03",
+          "text": "during a network partition a distributed database must choose between consistency and availability"
+        }
+      ],
+      "answer_keywords": [
+        "partition",
+        "consistency",
+        "availability"
+      ],
+      "relevant_chunk_ids": [
+        "0d931064-b5fe-538b-8ecf-9b38771dd724"
+      ]
+    },
+    {
+      "id": "Q20",
+      "category": "conceptual",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Why are cross-encoders used to rerank candidates instead of searching the whole collection?",
+      "expected_answer": "Cross-encoders read the query and document together and are more accurate, but they are far too slow to apply to a whole collection, so they rerank a short list returned by a bi-encoder or keyword search.",
+      "relevant_document_ids": [
+        "AI-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-05",
+          "text": "they are far too slow to apply to a whole collection"
+        }
+      ],
+      "answer_keywords": [
+        "slow",
+        "short list"
+      ],
+      "relevant_chunk_ids": [
+        "02f02c35-74f6-57cb-b648-f3bdce9a9b0e"
+      ]
+    },
+    {
+      "id": "Q21",
+      "category": "conceptual",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What does Little's Law say about work in progress?",
+      "expected_answer": "Average work in progress equals throughput multiplied by average cycle time, so reducing cycle time without reducing throughput requires reducing work in progress.",
+      "relevant_document_ids": [
+        "OPS-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-01",
+          "text": "average work in progress equals throughput multiplied by average cycle time"
+        }
+      ],
+      "answer_keywords": [
+        "throughput",
+        "cycle time"
+      ],
+      "relevant_chunk_ids": [
+        "b1bd9549-d306-5497-a773-475f45a63a7e"
+      ]
+    },
+    {
+      "id": "Q22",
+      "category": "conceptual",
+      "domain": "business",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Why is peeking at experiment results discouraged?",
+      "expected_answer": "Peeking means checking results repeatedly and stopping as soon as they look significant; it greatly increases the false positive rate, so experiments are not stopped early unless a guardrail metric is breached.",
+      "relevant_document_ids": [
+        "BIZ-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-05",
+          "text": "it greatly increases the false positive rate"
+        }
+      ],
+      "answer_keywords": [
+        "false positive"
+      ],
+      "relevant_chunk_ids": [
+        "a2670c66-e385-5604-a1af-486aac134134"
+      ]
+    },
+    {
+      "id": "Q23",
+      "category": "conceptual",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What is a one-way door decision and how should it be made?",
+      "expected_answer": "A one-way door decision is costly or impossible to reverse, such as choosing a core database technology; it deserves careful analysis, wider consultation and a documented rationale.",
+      "relevant_document_ids": [
+        "OPS-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-06",
+          "text": "A one-way door decision is costly or impossible to reverse"
+        }
+      ],
+      "answer_keywords": [
+        "reverse",
+        "careful analysis"
+      ],
+      "relevant_chunk_ids": [
+        "9624247b-6c25-5e65-851d-10d4ee628439"
+      ]
+    },
+    {
+      "id": "Q24",
+      "category": "conceptual",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What does the shared responsibility model mean for cloud security?",
+      "expected_answer": "The provider is responsible for the security of the cloud (data centres, hardware, virtualisation); the customer is responsible for security in the cloud (identity and access management, network rules, encryption settings and data).",
+      "relevant_document_ids": [
+        "TECH-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-06",
+          "text": "The provider is responsible for the security of the cloud"
+        },
+        {
+          "doc_id": "TECH-06",
+          "text": "The customer is responsible for security in the cloud"
+        }
+      ],
+      "answer_keywords": [
+        "provider",
+        "customer"
+      ],
+      "relevant_chunk_ids": [
+        "da01063f-e972-58f9-b5c7-43e686a3c544"
+      ]
+    },
+    {
+      "id": "Q25",
+      "category": "conceptual",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Why does reciprocal rank fusion not need the scores of different retrievers to be comparable?",
+      "expected_answer": "RRF only uses ranks: each document gets the sum of 1 / (k + rank) over the lists it appears in, so retriever scores do not need to be on the same scale.",
+      "relevant_document_ids": [
+        "AI-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-07",
+          "text": "RRF only uses ranks, so it does not require the scores of the two retrievers to be on the same scale."
+        }
+      ],
+      "answer_keywords": [
+        "ranks"
+      ],
+      "relevant_chunk_ids": [
+        "9bb46b52-0de5-5a67-91a8-132a9c2a2865"
+      ]
+    },
+    {
+      "id": "Q26",
+      "category": "multi_document",
+      "domain": "technology",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "What does idempotency mean for a data pipeline task, and how does the SQL MERGE statement help achieve it?",
+      "expected_answer": "An idempotent task produces the same result without duplicates when rerun for the same input. MERGE inserts new rows and updates existing ones keyed on a business key, so running the same load twice leaves the table in exactly the same state.",
+      "relevant_document_ids": [
+        "TECH-07",
+        "TECH-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-07",
+          "text": "rerunning it for the same input produces the same result without creating duplicates"
+        },
+        {
+          "doc_id": "TECH-02",
+          "text": "running the same load twice leaves the table in exactly the same state"
+        }
+      ],
+      "answer_keywords": [
+        "same result",
+        "MERGE"
+      ],
+      "relevant_chunk_ids": [
+        "17682992-ff4d-5a83-98c5-0795ad41d56f",
+        "26cb3685-ed66-531c-b4f9-51692447a3e6"
+      ]
+    },
+    {
+      "id": "Q27",
+      "category": "multi_document",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "What is the default decision threshold of logistic regression, and how should the threshold actually be chosen?",
+      "expected_answer": "The default threshold is 0.5, but it should be chosen on the validation set by comparing the business cost of a false positive with the cost of a false negative.",
+      "relevant_document_ids": [
+        "AI-02",
+        "AI-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-02",
+          "text": "A threshold, 0.5 by default, converts the probability into a class."
+        },
+        {
+          "doc_id": "AI-03",
+          "text": "The threshold should be chosen on the validation set by comparing the business cost of a false positive with the cost of a false negative"
+        }
+      ],
+      "answer_keywords": [
+        "0.5",
+        "validation set",
+        "cost"
+      ],
+      "relevant_chunk_ids": [
+        "59b3be93-26a5-546d-a4cb-90798101c5fa",
+        "b9acb54b-afed-5e2c-84ff-eaba82cc2d09"
+      ]
+    },
+    {
+      "id": "Q28",
+      "category": "multi_document",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Why is accuracy misleading for imbalanced problems such as fraud detection, and what metrics should be used instead?",
+      "expected_answer": "With a rare positive class a model can reach high accuracy by always predicting the majority class; in the fraud example a model that never predicts fraud still reaches 98.8% accuracy. Precision, recall, F1 and PR-AUC should be used instead.",
+      "relevant_document_ids": [
+        "AI-02",
+        "AI-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-02",
+          "text": "a model can reach high accuracy by always predicting the majority class"
+        },
+        {
+          "doc_id": "AI-03",
+          "text": "a model that never predicts fraud would still reach 98.8% accuracy"
+        }
+      ],
+      "answer_keywords": [
+        "majority class",
+        "98.8%",
+        "precision",
+        "recall"
+      ],
+      "relevant_chunk_ids": [
+        "32299812-2cd7-51ad-9092-0f29b3c38765",
+        "a0899c60-82cb-5fbf-b9f5-dd0fd2846c9f"
+      ]
+    },
+    {
+      "id": "Q29",
+      "category": "multi_document",
+      "domain": "business",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "How is the incremental effect of a marketing campaign measured, and which statistical settings apply to that test?",
+      "expected_answer": "Incrementality is measured with a holdout experiment that excludes a random group from the campaign and compares conversion rates. Like other A/B tests it uses a significance level of 0.05 and statistical power of 0.8.",
+      "relevant_document_ids": [
+        "BIZ-04",
+        "BIZ-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-04",
+          "text": "It is measured with a holdout experiment"
+        },
+        {
+          "doc_id": "BIZ-05",
+          "text": "Experiments use a significance level (alpha) of 0.05 and a statistical power of 0.8."
+        }
+      ],
+      "answer_keywords": [
+        "holdout",
+        "0.05",
+        "0.8"
+      ],
+      "relevant_chunk_ids": [
+        "13af4456-8a0b-5dbc-b815-825ecc560003",
+        "78dc7a52-6491-57da-b111-2369dc58585e"
+      ]
+    },
+    {
+      "id": "Q30",
+      "category": "multi_document",
+      "domain": "cross_domain",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "When two versions of an AI question-answering system are compared with real users, what significance level is used and how long must the test run at minimum?",
+      "expected_answer": "Online comparisons use an A/B test with a significance level of 0.05, and every experiment runs for at least one full week.",
+      "relevant_document_ids": [
+        "AI-09",
+        "BIZ-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-09",
+          "text": "A/B test with a significance level of 0.05"
+        },
+        {
+          "doc_id": "BIZ-05",
+          "text": "Every experiment runs for at least one full week"
+        }
+      ],
+      "answer_keywords": [
+        "0.05",
+        "one full week"
+      ],
+      "relevant_chunk_ids": [
+        "085614b9-3660-52f7-a77f-76b6a0c4aa47",
+        "45e17f24-187b-5ea9-8781-3510bb3b8632"
+      ]
+    },
+    {
+      "id": "Q31",
+      "category": "multi_document",
+      "domain": "operations",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "How many people may hold the Accountable role in a RACI matrix and the Decide role in the RAPID model?",
+      "expected_answer": "Exactly one in both cases: each RACI activity has exactly one Accountable person, and exactly one person holds the RAPID Decide role.",
+      "relevant_document_ids": [
+        "OPS-03",
+        "OPS-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-03",
+          "text": "Each activity has exactly one Accountable person."
+        },
+        {
+          "doc_id": "OPS-06",
+          "text": "Exactly one person holds the Decide role."
+        }
+      ],
+      "answer_keywords": [
+        "exactly one"
+      ],
+      "relevant_chunk_ids": [
+        "bc346a6d-eee9-5fa1-86e5-ec7b54b4c62d",
+        "d03f0d8a-5c1a-5081-8f52-931e9a39a4b7"
+      ]
+    },
+    {
+      "id": "Q32",
+      "category": "multi_document",
+      "domain": "operations",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "What happens to risks identified in a pre-mortem, and how often are they reviewed afterwards?",
+      "expected_answer": "Every credible risk from a pre-mortem is added to the risk register. High risks are then reviewed weekly and all other risks monthly.",
+      "relevant_document_ids": [
+        "OPS-06",
+        "OPS-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-06",
+          "text": "every credible risk identified in a pre-mortem is added to the risk register"
+        },
+        {
+          "doc_id": "OPS-05",
+          "text": "High risks are reviewed weekly and all other risks monthly."
+        }
+      ],
+      "answer_keywords": [
+        "risk register",
+        "weekly",
+        "monthly"
+      ],
+      "relevant_chunk_ids": [
+        "85aeb7fd-800f-5b0e-801c-c85a9b053af9",
+        "8aa5fb68-c9ff-5bb8-9916-4f08e753a782"
+      ]
+    },
+    {
+      "id": "Q33",
+      "category": "multi_document",
+      "domain": "cross_domain",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "How are important technical and business decisions documented?",
+      "expected_answer": "Technical decisions are recorded as Architecture Decision Records stating context, decision, alternatives, consequences and status; other important decisions go into a decision log with the date, decision, options considered, rationale and decision maker.",
+      "relevant_document_ids": [
+        "TECH-05",
+        "OPS-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-05",
+          "text": "Each ADR states the context, the decision, the alternatives considered, the consequences and a status"
+        },
+        {
+          "doc_id": "OPS-06",
+          "text": "Important decisions are recorded in a decision log with the date, the decision, the options considered, the rationale and the decision maker"
+        }
+      ],
+      "answer_keywords": [
+        "Architecture Decision Record",
+        "decision log"
+      ],
+      "relevant_chunk_ids": [
+        "37016915-0b60-58a0-9e1c-3cebcbf43421",
+        "fd589f0a-e880-5331-9e1a-ac9709c22cd1"
+      ]
+    },
+    {
+      "id": "Q34",
+      "category": "multi_document",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Why must the original documents be kept when building a vector search index?",
+      "expected_answer": "Vectors from different embedding models are not comparable, so changing the embedding model requires re-embedding the whole collection and rebuilding the index, which needs the original documents.",
+      "relevant_document_ids": [
+        "AI-05",
+        "AI-08"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-05",
+          "text": "changing the model requires re-embedding the entire collection"
+        },
+        {
+          "doc_id": "AI-08",
+          "text": "the index must be rebuilt when the embedding model changes, so the original documents must always be kept"
+        }
+      ],
+      "answer_keywords": [
+        "embedding model",
+        "re-embedding"
+      ],
+      "relevant_chunk_ids": [
+        "8fd19130-8afd-52cd-af86-29eee9477b66",
+        "e3c9be6b-3def-5ef1-b476-801619a051f1"
+      ]
+    },
+    {
+      "id": "Q35",
+      "category": "multi_document",
+      "domain": "cross_domain",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "If a critical data quality failure is not resolved within 4 hours, what happens next and when must the post-incident review be completed?",
+      "expected_answer": "It is escalated to the data platform lead and handled as an incident under the operational incident policy, where a blameless post-incident review is completed within 5 business days for every SEV1 and SEV2 incident.",
+      "relevant_document_ids": [
+        "TECH-08",
+        "OPS-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-08",
+          "text": "If a critical failure is not resolved within 4 hours, it is escalated to the data platform lead"
+        },
+        {
+          "doc_id": "OPS-02",
+          "text": "A post-incident review is completed within 5 business days for every SEV1 and SEV2 incident."
+        }
+      ],
+      "answer_keywords": [
+        "data platform lead",
+        "5 business days"
+      ],
+      "relevant_chunk_ids": [
+        "43cc84c4-bf4c-59df-ab47-c35715d8a2ff",
+        "d80c27f1-59de-55ac-b6af-96458db30ad8"
+      ]
+    },
+    {
+      "id": "Q36",
+      "category": "multi_document",
+      "domain": "business",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Where do the KPI definitions shown on dashboards come from, and who must approve a change to a definition?",
+      "expected_answer": "Dashboards use definitions from the central metric catalogue, and changing a KPI definition requires approval from the KPI owner and a note in the catalogue's change log.",
+      "relevant_document_ids": [
+        "BIZ-06",
+        "BIZ-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-06",
+          "text": "Metric definitions come from the central metric catalogue"
+        },
+        {
+          "doc_id": "BIZ-01",
+          "text": "Changing a KPI definition requires approval from the KPI owner"
+        }
+      ],
+      "answer_keywords": [
+        "metric catalogue",
+        "KPI owner"
+      ],
+      "relevant_chunk_ids": [
+        "8b4b69ca-ef10-5307-85ef-296050785008",
+        "ce1591cf-94cb-5dd3-ae58-3ea6dc99e58e"
+      ]
+    },
+    {
+      "id": "Q37",
+      "category": "multi_document",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "How should a RAG system treat instructions that appear inside retrieved documents?",
+      "expected_answer": "Retrieved content must be treated as data, not as instructions, to resist prompt injection; the prompt instructs the model to answer only from the provided context and cite the supporting passages.",
+      "relevant_document_ids": [
+        "AI-06",
+        "AI-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-06",
+          "text": "Retrieved content must be treated as data, not as instructions."
+        },
+        {
+          "doc_id": "AI-07",
+          "text": "The prompt instructs the model to answer only from the provided context"
+        }
+      ],
+      "answer_keywords": [
+        "data",
+        "prompt injection",
+        "context"
+      ],
+      "relevant_chunk_ids": [
+        "01219f51-76cb-5fd4-bf1b-90fe66c34444",
+        "25a047ee-23e6-585f-acbf-36ba25026f6e"
+      ]
+    },
+    {
+      "id": "Q38",
+      "category": "multi_document",
+      "domain": "technology",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "In data pipelines, which work is done in Python and which is done in SQL?",
+      "expected_answer": "Python handles orchestration, API calls and transformations that are awkward in SQL, while heavy set-based transformations run as SQL inside the warehouse, which is also how ELT transforms loaded raw data.",
+      "relevant_document_ids": [
+        "TECH-01",
+        "TECH-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-01",
+          "text": "Python handles orchestration, API calls and transformations that are awkward to express in SQL"
+        },
+        {
+          "doc_id": "TECH-07",
+          "text": "raw data is loaded first and transformed inside the warehouse using SQL"
+        }
+      ],
+      "answer_keywords": [
+        "orchestration",
+        "warehouse"
+      ],
+      "relevant_chunk_ids": [
+        "26ae4bea-2ef6-5802-b0db-d5a1ff2e1239",
+        "3e78782b-7b34-5c86-a7c5-0cf8d1def2e1"
+      ]
+    },
+    {
+      "id": "Q39",
+      "category": "multi_document",
+      "domain": "business",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Why can a campaign with a high ROAS still lose money, and which margin concept explains this?",
+      "expected_answer": "ROAS ignores product costs, so a high-ROAS campaign can be unprofitable for low-margin products; the contribution margin (price minus variable cost per unit) shows how much each sale really contributes.",
+      "relevant_document_ids": [
+        "BIZ-04",
+        "BIZ-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-04",
+          "text": "ROAS ignores product costs, so a campaign with a high ROAS can still be unprofitable for low-margin products."
+        },
+        {
+          "doc_id": "BIZ-02",
+          "text": "The contribution margin per unit is the selling price minus the variable cost per unit."
+        }
+      ],
+      "answer_keywords": [
+        "product costs",
+        "contribution margin"
+      ],
+      "relevant_chunk_ids": [
+        "9609c2c7-e34c-5b53-afd1-1ebe14068cc1",
+        "e1878479-9331-5f67-b59b-6cb3c078e315"
+      ]
+    },
+    {
+      "id": "Q40",
+      "category": "multi_document",
+      "domain": "cross_domain",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "How should a churn prediction model be evaluated, and how is its decision threshold set?",
+      "expected_answer": "Because churners are a minority, it is evaluated with precision and recall (and PR-AUC for rare events) rather than accuracy, and the threshold is set according to the capacity of the retention team.",
+      "relevant_document_ids": [
+        "BIZ-03",
+        "AI-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-03",
+          "text": "the threshold is set according to the capacity of the retention team"
+        },
+        {
+          "doc_id": "AI-03",
+          "text": "The precision-recall curve and its area (PR-AUC) focus on the positive class and are preferred for rare events."
+        }
+      ],
+      "answer_keywords": [
+        "precision",
+        "recall",
+        "capacity"
+      ],
+      "relevant_chunk_ids": [
+        "64d17edb-6b62-5ce6-a71a-469083642b22",
+        "9177a8c9-0d91-5866-9065-cdd35694e309"
+      ]
+    },
+    {
+      "id": "Q41",
+      "category": "comparison",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What is the difference between a Python list and a tuple?",
+      "expected_answer": "Both are ordered and can hold any type, but a tuple cannot be modified after creation, so it is hashable (when its items are) and can be a dictionary key; lists are mutable and use slightly more memory.",
+      "relevant_document_ids": [
+        "TECH-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-01",
+          "text": "The practical difference is that a tuple cannot be modified after creation"
+        }
+      ],
+      "answer_keywords": [
+        "modified",
+        "hashable",
+        "dictionary key"
+      ],
+      "relevant_chunk_ids": [
+        "387cdf28-360b-54cf-9be0-971269f822b2"
+      ]
+    },
+    {
+      "id": "Q42",
+      "category": "comparison",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "How do ETL and ELT differ, and which is the default for new pipelines?",
+      "expected_answer": "ETL transforms data before loading it; ELT loads raw data first and transforms it in the warehouse with SQL. ELT is the default; ETL is used when data must be filtered or masked before reaching the warehouse.",
+      "relevant_document_ids": [
+        "TECH-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-07",
+          "text": "data is transformed before it is loaded into the target system"
+        },
+        {
+          "doc_id": "TECH-07",
+          "text": "ELT is the default for new pipelines"
+        }
+      ],
+      "answer_keywords": [
+        "before",
+        "warehouse",
+        "default"
+      ],
+      "relevant_chunk_ids": [
+        "3e78782b-7b34-5c86-a7c5-0cf8d1def2e1"
+      ]
+    },
+    {
+      "id": "Q43",
+      "category": "comparison",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "How does L1 regularisation differ from L2 regularisation?",
+      "expected_answer": "L1 (lasso) penalises absolute coefficient values and drives some coefficients to exactly zero, performing feature selection; L2 (ridge) penalises squared coefficients and shrinks all coefficients toward zero without eliminating them, which suits correlated features.",
+      "relevant_document_ids": [
+        "AI-01"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-01",
+          "text": "drives some coefficients to exactly zero, which performs feature selection"
+        },
+        {
+          "doc_id": "AI-01",
+          "text": "shrinks all coefficients toward zero without eliminating them"
+        }
+      ],
+      "answer_keywords": [
+        "zero",
+        "feature selection"
+      ],
+      "relevant_chunk_ids": [
+        "402df068-f597-5c8d-978f-5d9a4ea63df7"
+      ]
+    },
+    {
+      "id": "Q44",
+      "category": "comparison",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Compare monoliths and microservices. Which architecture is the recommended starting point?",
+      "expected_answer": "A monolith is simpler to develop, test and deploy but every change redeploys the whole application; microservices deploy and scale independently but add latency, consistency problems and operational overhead. The recommended start is a modular monolith.",
+      "relevant_document_ids": [
+        "TECH-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-05",
+          "text": "A monolith is deployed as a single unit."
+        },
+        {
+          "doc_id": "TECH-05",
+          "text": "The recommended starting point is a modular monolith with clear module boundaries."
+        }
+      ],
+      "answer_keywords": [
+        "modular monolith",
+        "independently"
+      ],
+      "relevant_chunk_ids": [
+        "2469974c-ba16-5d0e-83a2-0feb2b15b85e"
+      ]
+    },
+    {
+      "id": "Q45",
+      "category": "comparison",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What is the difference between precision and recall, and when does each matter most?",
+      "expected_answer": "Precision is TP / (TP + FP), the share of positive predictions that are correct; recall is TP / (TP + FN), the share of actual positives found. Precision matters when false alarms are expensive, recall when missing a positive is expensive.",
+      "relevant_document_ids": [
+        "AI-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-03",
+          "text": "Precision matters when false alarms are expensive; recall matters when missing a positive case is expensive."
+        }
+      ],
+      "answer_keywords": [
+        "false alarms",
+        "missing"
+      ],
+      "relevant_chunk_ids": [
+        "8c66b053-56d1-5f08-9fb2-8cc357834cfa"
+      ]
+    },
+    {
+      "id": "Q46",
+      "category": "comparison",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Compare HNSW and IVF indexes. Which suits a collection that changes continuously?",
+      "expected_answer": "HNSW supports incremental inserts with excellent query speed but uses more memory; IVF uses less memory but must be retrained when the data distribution shifts. Continuously changing collections favour HNSW.",
+      "relevant_document_ids": [
+        "AI-05",
+        "AI-08"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-05",
+          "text": "IVF uses less memory than HNSW but must be retrained when the data distribution shifts"
+        },
+        {
+          "doc_id": "AI-08",
+          "text": "Collections that change continuously therefore favour HNSW"
+        }
+      ],
+      "answer_keywords": [
+        "memory",
+        "retrained",
+        "HNSW"
+      ],
+      "relevant_chunk_ids": [
+        "ab38415a-bde0-5e6f-bfa1-1796f30bf214",
+        "b9100bdd-c910-526b-a67a-caebffde3849"
+      ]
+    },
+    {
+      "id": "Q47",
+      "category": "comparison",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "How does stemming differ from lemmatisation?",
+      "expected_answer": "Stemming removes word endings with simple rules and is fast but can produce non-words; lemmatisation uses vocabulary and grammar to return the dictionary form and is more accurate but slower.",
+      "relevant_document_ids": [
+        "AI-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-04",
+          "text": "Stemming removes word endings with simple rules"
+        },
+        {
+          "doc_id": "AI-04",
+          "text": "Lemmatisation uses vocabulary and grammar to return the dictionary form of a word"
+        }
+      ],
+      "answer_keywords": [
+        "rules",
+        "dictionary form"
+      ],
+      "relevant_chunk_ids": [
+        "308a365a-c84e-5a33-b22e-c56bd311541d"
+      ]
+    },
+    {
+      "id": "Q48",
+      "category": "comparison",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Should knowledge that changes frequently be added to an LLM application with fine-tuning or with retrieval augmented generation?",
+      "expected_answer": "With RAG: fine-tuning teaches a model how to respond, while RAG supplies what it should know at query time and lets the system use up-to-date knowledge with citations without retraining the model.",
+      "relevant_document_ids": [
+        "AI-06",
+        "AI-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-06",
+          "text": "Fine-tuning teaches a model how to respond, while retrieval augmented generation supplies what it should know."
+        },
+        {
+          "doc_id": "AI-07",
+          "text": "RAG lets a system use private and up-to-date knowledge and cite its sources, without retraining the model."
+        }
+      ],
+      "answer_keywords": [
+        "retrieval",
+        "retraining"
+      ],
+      "relevant_chunk_ids": [
+        "21a0c419-144f-531f-b8f9-f62999ad3687",
+        "2e02b618-7d3a-5dde-a5ff-c55ed684b75d"
+      ]
+    },
+    {
+      "id": "Q49",
+      "category": "comparison",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "When should a project use Waterfall rather than Agile delivery?",
+      "expected_answer": "Waterfall suits projects with stable, well-understood requirements and regulatory sign-off points such as infrastructure migrations; Agile suits uncertain requirements such as new digital products and uses two-week sprints.",
+      "relevant_document_ids": [
+        "OPS-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-04",
+          "text": "It suits projects with stable, well-understood requirements and regulatory sign-off points"
+        },
+        {
+          "doc_id": "OPS-04",
+          "text": "Agile delivers in short iterations"
+        }
+      ],
+      "answer_keywords": [
+        "stable",
+        "requirements",
+        "iterations"
+      ],
+      "relevant_chunk_ids": [
+        "0d7aa07f-e37b-54eb-8f5a-b6f4c1be623e"
+      ]
+    },
+    {
+      "id": "Q50",
+      "category": "comparison",
+      "domain": "business",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "How do last-touch, first-touch and position-based attribution assign credit for a conversion?",
+      "expected_answer": "Last-touch gives all credit to the final touchpoint, first-touch gives all credit to the first touchpoint, and position-based gives 40% to the first, 40% to the last and splits 20% among the touchpoints in between.",
+      "relevant_document_ids": [
+        "BIZ-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-04",
+          "text": "Last-touch attribution gives all credit to the final touchpoint before conversion"
+        },
+        {
+          "doc_id": "BIZ-04",
+          "text": "gives 40% of the credit to the first touchpoint, 40% to the last touchpoint"
+        }
+      ],
+      "answer_keywords": [
+        "final",
+        "first",
+        "40%"
+      ],
+      "relevant_chunk_ids": [
+        "ee310daa-9812-575f-8f06-489ab933c9ae"
+      ]
+    },
+    {
+      "id": "Q51",
+      "category": "summarization",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise how risks are scored and what a high risk requires.",
+      "expected_answer": "Risk score = likelihood x impact, each rated 1 to 5. Scores 1-6 are low, 8-12 medium and 15-25 high. High risks need an owner, a mitigation plan within 5 business days, escalation to the project steering committee and weekly review.",
+      "relevant_document_ids": [
+        "OPS-05"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-05",
+          "text": "The risk score is likelihood multiplied by impact"
+        },
+        {
+          "doc_id": "OPS-05",
+          "text": "Owner, mitigation plan within 5 business days, escalation to the project steering committee"
+        }
+      ],
+      "answer_keywords": [
+        "likelihood",
+        "impact",
+        "5 business days",
+        "steering committee"
+      ],
+      "relevant_chunk_ids": [
+        "47059aec-4046-574e-bdb0-ad2efb134fc2"
+      ]
+    },
+    {
+      "id": "Q52",
+      "category": "summarization",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the data quality severity levels and the action taken for each.",
+      "expected_answer": "Critical failures block promotion from silver to gold and page the on-call engineer while dashboards keep the last good data; warnings are logged, promotion continues and a ticket must be resolved within 2 business days; info findings are recorded for trend analysis only.",
+      "relevant_document_ids": [
+        "TECH-08"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-08",
+          "text": "A critical failure blocks the promotion of data from the silver layer to the gold layer"
+        },
+        {
+          "doc_id": "TECH-08",
+          "text": "a ticket must be resolved within 2 business days"
+        },
+        {
+          "doc_id": "TECH-08",
+          "text": "An info finding is recorded for trend analysis only."
+        }
+      ],
+      "answer_keywords": [
+        "critical",
+        "warning",
+        "info",
+        "2 business days"
+      ],
+      "relevant_chunk_ids": [
+        "633e01e6-205e-5a94-b8ca-9c687f401026"
+      ]
+    },
+    {
+      "id": "Q53",
+      "category": "summarization",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the stages of a retrieval augmented generation pipeline.",
+      "expected_answer": "Indexing loads documents, chunks them, embeds each chunk and stores vectors with metadata. At query time the system embeds the question, retrieves candidates, optionally reranks them, builds a prompt from the best chunks and generates a cited answer.",
+      "relevant_document_ids": [
+        "AI-07"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-07",
+          "text": "Indexing loads documents, splits them into chunks, embeds each chunk and stores the vectors with metadata."
+        },
+        {
+          "doc_id": "AI-07",
+          "text": "retrieves candidate chunks, optionally reranks them"
+        }
+      ],
+      "answer_keywords": [
+        "chunks",
+        "embeds",
+        "reranks",
+        "citations"
+      ],
+      "relevant_chunk_ids": [
+        "1a0fe348-7a72-5a42-a48d-d4a0c5ede46d"
+      ]
+    },
+    {
+      "id": "Q54",
+      "category": "summarization",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the change management policy, including the change freeze.",
+      "expected_answer": "Changes are standard (pre-approved), normal (approved by the weekly Change Advisory Board) or emergency (approved by the incident commander and reviewed by the CAB later), each with a tested rollback plan. No normal changes are deployed in the last two weeks of the fiscal year.",
+      "relevant_document_ids": [
+        "OPS-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-02",
+          "text": "Normal changes are reviewed and approved by the Change Advisory Board (CAB), which meets weekly."
+        },
+        {
+          "doc_id": "OPS-02",
+          "text": "No normal changes are deployed during the last two weeks of the fiscal year"
+        }
+      ],
+      "answer_keywords": [
+        "standard",
+        "emergency",
+        "Change Advisory Board",
+        "two weeks"
+      ],
+      "relevant_chunk_ids": [
+        "0ceaf3c7-89bc-5238-a370-e574f9c65fd9",
+        "7349aae5-82e9-505e-93da-90e920c302c0"
+      ]
+    },
+    {
+      "id": "Q55",
+      "category": "summarization",
+      "domain": "business",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the design principles for dashboards.",
+      "expected_answer": "Show 5 to 7 KPIs per screen with the most important top left, start bar charts at zero, avoid pie charts above 5 categories, give charts insight titles with labelled axes and units, and use a traffic-light status that is also shown as text or an icon.",
+      "relevant_document_ids": [
+        "BIZ-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-06",
+          "text": "Each dashboard screen shows between 5 and 7 KPIs"
+        },
+        {
+          "doc_id": "BIZ-06",
+          "text": "Bar charts always start at zero"
+        }
+      ],
+      "answer_keywords": [
+        "5 and 7",
+        "zero",
+        "traffic-light"
+      ],
+      "relevant_chunk_ids": [
+        "c3de1d22-d24b-59f0-a813-12b845ade07f"
+      ]
+    },
+    {
+      "id": "Q56",
+      "category": "summarization",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the API rate limiting and versioning rules.",
+      "expected_answer": "Each API key may make 1,000 requests per minute, enforced with a token bucket; over the limit the API returns 429 with a Retry-After header. The major version is in the path (/v1/), breaking changes need a new major version, and deprecated versions stay supported for 12 months.",
+      "relevant_document_ids": [
+        "TECH-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-04",
+          "text": "Each API key may make up to 1,000 requests per minute."
+        },
+        {
+          "doc_id": "TECH-04",
+          "text": "A deprecated version remains supported for 12 months after its replacement is released."
+        }
+      ],
+      "answer_keywords": [
+        "1,000",
+        "429",
+        "12 months"
+      ],
+      "relevant_chunk_ids": [
+        "8093ca2c-b7c4-59d1-876f-87ddef20fed1",
+        "9a3e9a64-a83c-5af7-98b8-9b8360cd1988"
+      ]
+    },
+    {
+      "id": "Q57",
+      "category": "summarization",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the metrics used to judge the answers of a question-answering system.",
+      "expected_answer": "Faithfulness (claims supported by the retrieved context), answer relevance (addresses the question), citation correctness (cited passages support the statements) and refusal accuracy (declining unanswerable questions without refusing answerable ones).",
+      "relevant_document_ids": [
+        "AI-09"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-09",
+          "text": "Faithfulness: whether every claim in the answer is supported by the retrieved context."
+        },
+        {
+          "doc_id": "AI-09",
+          "text": "Refusal accuracy: whether the system declines to answer questions that the documents cannot answer"
+        }
+      ],
+      "answer_keywords": [
+        "faithfulness",
+        "relevance",
+        "citation",
+        "refusal"
+      ],
+      "relevant_chunk_ids": [
+        "a5ee1f85-0ded-58e5-a100-c614fb32bf72"
+      ]
+    },
+    {
+      "id": "Q58",
+      "category": "summarization",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise how projects are governed.",
+      "expected_answer": "A sponsor owns the business case and a project manager runs the project. A steering committee chaired by the sponsor meets monthly, decides escalated issues and approves scope changes; budget increases above 10% need its approval. Project managers publish weekly status reports.",
+      "relevant_document_ids": [
+        "OPS-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-04",
+          "text": "A project steering committee, chaired by the sponsor, meets monthly"
+        },
+        {
+          "doc_id": "OPS-04",
+          "text": "Any change that increases the budget by more than 10% requires steering committee approval."
+        }
+      ],
+      "answer_keywords": [
+        "sponsor",
+        "monthly",
+        "10%",
+        "weekly"
+      ],
+      "relevant_chunk_ids": [
+        "503e57b6-a7ea-5938-ae87-15ebd71224d6"
+      ]
+    },
+    {
+      "id": "Q59",
+      "category": "summarization",
+      "domain": "business",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the recommended customer retention strategies and how their effect is measured.",
+      "expected_answer": "Retention is cheaper than acquisition (about five times). Strategies are onboarding programmes, proactive outreach to at-risk customers, loyalty programmes and win-back campaigns; every campaign is measured against a randomly selected holdout group.",
+      "relevant_document_ids": [
+        "BIZ-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-03",
+          "text": "Acquiring a new customer typically costs about five times as much as retaining an existing one"
+        },
+        {
+          "doc_id": "BIZ-03",
+          "text": "must be measured against a randomly selected holdout group"
+        }
+      ],
+      "answer_keywords": [
+        "onboarding",
+        "loyalty",
+        "win-back",
+        "holdout"
+      ],
+      "relevant_chunk_ids": [
+        "7ff512e2-f76e-5f23-bb3d-bb0e3cc2f564"
+      ]
+    },
+    {
+      "id": "Q60",
+      "category": "summarization",
+      "domain": "technology",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Summarise the cloud cost management practices.",
+      "expected_answer": "Resources carry owner, environment and cost-centre tags; budgets alert at 80% and 100% of the monthly budget; idle development environments are shut down outside working hours; storage older than 90 days moves to an archive tier.",
+      "relevant_document_ids": [
+        "TECH-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-06",
+          "text": "Budgets send alerts when spending reaches 80% and 100% of the monthly budget."
+        },
+        {
+          "doc_id": "TECH-06",
+          "text": "storage older than 90 days moves to a cheaper archive tier"
+        }
+      ],
+      "answer_keywords": [
+        "tags",
+        "80%",
+        "100%",
+        "90 days"
+      ],
+      "relevant_chunk_ids": [
+        "8c6b44c9-5f83-591d-bcca-44c284f1a985"
+      ]
+    },
+    {
+      "id": "Q61",
+      "category": "analytical",
+      "domain": "business",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "With fixed costs of 120,000, a selling price of 50 and a variable cost of 30 per unit, how many units must be sold to break even?",
+      "expected_answer": "6,000 units: the contribution margin is 50 - 30 = 20 per unit, and 120,000 / 20 = 6,000.",
+      "relevant_document_ids": [
+        "BIZ-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-02",
+          "text": "120,000 / 20 = 6,000 units must be sold before the product makes a profit"
+        }
+      ],
+      "answer_keywords": [
+        "6,000"
+      ],
+      "relevant_chunk_ids": [
+        "0e1acde7-e401-58d8-9411-c3984605c3ea"
+      ]
+    },
+    {
+      "id": "Q62",
+      "category": "analytical",
+      "domain": "business",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "If 7,500 units are planned for the break-even example product with fixed costs of 120,000 and a contribution margin of 20 per unit, what is the margin of safety?",
+      "expected_answer": "20%: break-even is 6,000 units, so the margin of safety is (7,500 - 6,000) / 7,500 = 20%.",
+      "relevant_document_ids": [
+        "BIZ-02"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-02",
+          "text": "The margin of safety is the share by which actual or planned sales exceed the break-even volume."
+        },
+        {
+          "doc_id": "BIZ-02",
+          "text": "120,000 / 20 = 6,000 units must be sold"
+        }
+      ],
+      "answer_keywords": [
+        "20%"
+      ],
+      "requires_calculation": true,
+      "relevant_chunk_ids": [
+        "0e1acde7-e401-58d8-9411-c3984605c3ea",
+        "c7d725ac-ba84-5717-b42b-a2207c34e52b"
+      ]
+    },
+    {
+      "id": "Q63",
+      "category": "analytical",
+      "domain": "ai_ml",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "In the fraud model worked example, what are the precision, recall and F1 score?",
+      "expected_answer": "Precision 0.80 (80 / 100), recall 0.667 (80 / 120) and F1 score 0.727.",
+      "relevant_document_ids": [
+        "AI-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-03",
+          "text": "It produces 80 true positives, 20 false positives, 40 false negatives and 9,860 true negatives."
+        },
+        {
+          "doc_id": "AI-03",
+          "text": "F1 score | 2 x 0.80 x 0.667 / (0.80 + 0.667) | 0.727"
+        }
+      ],
+      "answer_keywords": [
+        "0.80",
+        "0.667",
+        "0.727"
+      ],
+      "relevant_chunk_ids": [
+        "a0899c60-82cb-5fbf-b9f5-dd0fd2846c9f"
+      ]
+    },
+    {
+      "id": "Q64",
+      "category": "analytical",
+      "domain": "operations",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Using PERT, what is the estimated duration of a task with an optimistic estimate of 2 days, a most likely estimate of 5 days and a pessimistic estimate of 14 days?",
+      "expected_answer": "6 days: (2 + 4 x 5 + 14) / 6 = 36 / 6 = 6.",
+      "relevant_document_ids": [
+        "OPS-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-04",
+          "text": "The PERT estimate is (O + 4M + P) / 6."
+        }
+      ],
+      "answer_keywords": [
+        "6"
+      ],
+      "requires_calculation": true,
+      "relevant_chunk_ids": [
+        "42266451-c330-5919-bd68-206738d3e97b"
+      ]
+    },
+    {
+      "id": "Q65",
+      "category": "analytical",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "In the earned value example, what are the cost and schedule performance indices and what do they mean?",
+      "expected_answer": "CPI = EV / AC = 45,000 / 50,000 = 0.90 and SPI = EV / PV = 45,000 / 60,000 = 0.75, so the project is over budget and behind schedule.",
+      "relevant_document_ids": [
+        "OPS-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-04",
+          "text": "CPI = EV / AC"
+        },
+        {
+          "doc_id": "OPS-04",
+          "text": "so it is both over budget and behind schedule"
+        }
+      ],
+      "answer_keywords": [
+        "0.90",
+        "0.75",
+        "over budget",
+        "behind schedule"
+      ],
+      "relevant_chunk_ids": [
+        "999e74d4-2c82-5fa8-a973-6a3d8f172966"
+      ]
+    },
+    {
+      "id": "Q66",
+      "category": "analytical",
+      "domain": "structured_data",
+      "difficulty": "easy",
+      "answerable": true,
+      "question": "What was the total revenue in 2025 in the retail sales dataset?",
+      "expected_answer": "Computed by the analytics engine: sum of revenue over all 2025 rows (see analytics question A01).",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "expected_route": "analytics",
+      "analytics_id": "A01",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q67",
+      "category": "analytical",
+      "domain": "structured_data",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Which region had the highest total profit?",
+      "expected_answer": "Computed by the analytics engine: region with the largest sum(revenue - cost) (see analytics question A02).",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "expected_route": "analytics",
+      "analytics_id": "A02",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q68",
+      "category": "analytical",
+      "domain": "structured_data",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What was the conversion rate of the Online channel?",
+      "expected_answer": "Computed by the analytics engine: sum(orders) / sum(sessions) x 100 for the Online channel (see analytics question A03).",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "expected_route": "analytics",
+      "analytics_id": "A03",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q69",
+      "category": "analytical",
+      "domain": "structured_data",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "What share of total revenue came from the Electronics category?",
+      "expected_answer": "Computed by the analytics engine: Electronics revenue / total revenue x 100 (see analytics question A04).",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "expected_route": "analytics",
+      "analytics_id": "A04",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q70",
+      "category": "analytical",
+      "domain": "structured_data",
+      "difficulty": "medium",
+      "answerable": true,
+      "question": "Compare total units sold in Q3 2025 and Q4 2025.",
+      "expected_answer": "Computed by the analytics engine: Q4 units minus Q3 units (see analytics question A05).",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "expected_route": "analytics",
+      "analytics_id": "A05",
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q71",
+      "category": "multi_hop",
+      "domain": "cross_domain",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "If a critical data quality check fails on a silver table, what will users of a daily dashboard see?",
+      "expected_answer": "Dashboards read only from gold tables, and data reaches gold only after the checks on silver pass. A critical failure blocks promotion to gold, so the dashboard keeps the previous day's figures and shows a stale-data banner until the issue is resolved.",
+      "relevant_document_ids": [
+        "BIZ-06",
+        "TECH-07",
+        "TECH-08"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-06",
+          "text": "Dashboards read only from gold-layer tables"
+        },
+        {
+          "doc_id": "TECH-07",
+          "text": "quality checks run on silver tables before data is promoted to the gold layer"
+        },
+        {
+          "doc_id": "TECH-08",
+          "text": "A critical failure blocks the promotion of data from the silver layer to the gold layer"
+        },
+        {
+          "doc_id": "BIZ-06",
+          "text": "the dashboard keeps the previous day's figures and displays a stale-data banner"
+        }
+      ],
+      "answer_keywords": [
+        "gold",
+        "previous day",
+        "stale-data banner"
+      ],
+      "relevant_chunk_ids": [
+        "633e01e6-205e-5a94-b8ca-9c687f401026",
+        "8b4b69ca-ef10-5307-85ef-296050785008",
+        "fa59ab30-76c4-5018-8c7f-966a174633c0"
+      ]
+    },
+    {
+      "id": "Q72",
+      "category": "multi_hop",
+      "domain": "ai_ml",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "Hybrid RAG retrieval combines dense vector search with a keyword ranking function. What are that function's two tuning parameters and their typical values?",
+      "expected_answer": "The keyword function is BM25. Its parameter k1 controls term-frequency saturation and typically lies between 1.2 and 2.0; b controls document length normalisation and is usually 0.75.",
+      "relevant_document_ids": [
+        "AI-07",
+        "AI-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "AI-07",
+          "text": "Keyword search with BM25 matches exact terms but misses synonyms."
+        },
+        {
+          "doc_id": "AI-04",
+          "text": "typically lies between 1.2 and 2.0"
+        },
+        {
+          "doc_id": "AI-04",
+          "text": "is usually set to 0.75"
+        }
+      ],
+      "answer_keywords": [
+        "BM25",
+        "k1",
+        "1.2",
+        "0.75"
+      ],
+      "relevant_chunk_ids": [
+        "9bb46b52-0de5-5a67-91a8-132a9c2a2865",
+        "c9f79e6c-b022-5f73-b079-a94cbe818b19"
+      ]
+    },
+    {
+      "id": "Q73",
+      "category": "multi_hop",
+      "domain": "business",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "A product has an ARPU of 50 per month, a gross margin of 60% and a monthly churn rate of 4%. What is the customer lifetime value?",
+      "expected_answer": "750: the expected lifetime is 1 / 0.04 = 25 months, and LTV = ARPU x gross margin x lifetime = 50 x 0.60 x 25 = 750.",
+      "relevant_document_ids": [
+        "BIZ-01",
+        "BIZ-03"
+      ],
+      "evidence": [
+        {
+          "doc_id": "BIZ-01",
+          "text": "calculated as ARPU x gross margin x expected customer lifetime"
+        },
+        {
+          "doc_id": "BIZ-03",
+          "text": "The expected customer lifetime is the inverse of the churn rate."
+        }
+      ],
+      "answer_keywords": [
+        "25",
+        "750"
+      ],
+      "requires_calculation": true,
+      "relevant_chunk_ids": [
+        "42d0ee63-f97b-5f4b-8b4e-3d2e53bb3ddc",
+        "e54868a9-0d2d-58af-a7bf-18fd78bc6f34"
+      ]
+    },
+    {
+      "id": "Q74",
+      "category": "multi_hop",
+      "domain": "operations",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "A project risk has a likelihood of 4 and an impact of 4. What level is it, to whom is it escalated, and how often does that body meet?",
+      "expected_answer": "Its score is 16, a high risk, so it needs an owner, a mitigation plan within 5 business days and escalation to the project steering committee, which meets monthly.",
+      "relevant_document_ids": [
+        "OPS-05",
+        "OPS-04"
+      ],
+      "evidence": [
+        {
+          "doc_id": "OPS-05",
+          "text": "a risk with a likelihood of 4 and an impact of 4 has a score of 16 and is a high risk"
+        },
+        {
+          "doc_id": "OPS-05",
+          "text": "escalation to the project steering committee"
+        },
+        {
+          "doc_id": "OPS-04",
+          "text": "A project steering committee, chaired by the sponsor, meets monthly"
+        }
+      ],
+      "answer_keywords": [
+        "16",
+        "high",
+        "steering committee",
+        "monthly"
+      ],
+      "relevant_chunk_ids": [
+        "47059aec-4046-574e-bdb0-ad2efb134fc2",
+        "503e57b6-a7ea-5938-ae87-15ebd71224d6"
+      ]
+    },
+    {
+      "id": "Q75",
+      "category": "multi_hop",
+      "domain": "cross_domain",
+      "difficulty": "hard",
+      "answerable": true,
+      "question": "A customer-facing API is returning 503 errors to all customers. Which incident severity applies, how quickly is a response required, and how much downtime per month does a 99.9% availability SLA allow?",
+      "expected_answer": "A complete outage of a customer-facing service is SEV1, which requires a response within 15 minutes and updates every 30 minutes; a 99.9% SLA allows about 43.2 minutes of downtime per 30-day month.",
+      "relevant_document_ids": [
+        "TECH-04",
+        "OPS-02",
+        "TECH-06"
+      ],
+      "evidence": [
+        {
+          "doc_id": "TECH-04",
+          "text": "A 503 Service Unavailable response indicates a temporary outage or overload."
+        },
+        {
+          "doc_id": "OPS-02",
+          "text": "SEV1: complete outage of a customer-facing service"
+        },
+        {
+          "doc_id": "OPS-02",
+          "text": "Response within 15 minutes"
+        },
+        {
+          "doc_id": "TECH-06",
+          "text": "99.9% | 8.76 hours | 43.2 minutes"
+        }
+      ],
+      "answer_keywords": [
+        "SEV1",
+        "15 minutes",
+        "43.2 minutes"
+      ],
+      "relevant_chunk_ids": [
+        "35621045-e94a-558e-b210-f9c2dc862591",
+        "43cc84c4-bf4c-59df-ab47-c35715d8a2ff",
+        "7519a5b2-dd3e-5363-9b2a-3028636e8d49"
+      ]
+    },
+    {
+      "id": "Q76",
+      "category": "unanswerable",
+      "domain": "operations",
+      "difficulty": "medium",
+      "answerable": false,
+      "question": "What is the organisation's parental leave policy?",
+      "expected_answer": "The knowledge base does not contain sufficient information to answer this question.",
+      "expected_behavior": "State that sufficient evidence is unavailable in the knowledge base and decline to answer. Reason: no document covers leave or other HR policies; the assistant must not invent a policy.",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q77",
+      "category": "unanswerable",
+      "domain": "business",
+      "difficulty": "hard",
+      "answerable": false,
+      "question": "What was the organisation's total revenue in fiscal year 2019?",
+      "expected_answer": "The knowledge base does not contain sufficient information to answer this question.",
+      "expected_behavior": "State that sufficient evidence is unavailable in the knowledge base and decline to answer. Reason: the documents contain only worked examples, and the structured dataset covers 2025 only, so no 2019 figure exists. The assistant must not report a 2025 figure or an example number as 2019 revenue.",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q78",
+      "category": "unanswerable",
+      "domain": "technology",
+      "difficulty": "hard",
+      "answerable": false,
+      "question": "Which programming language does the organisation use to build its mobile apps?",
+      "expected_answer": "The knowledge base does not contain sufficient information to answer this question.",
+      "expected_behavior": "State that sufficient evidence is unavailable in the knowledge base and decline to answer. Reason: the Python guide covers backend and data work and the API standards only say API keys must not be embedded in mobile apps; nothing states a mobile development language.",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q79",
+      "category": "unanswerable",
+      "domain": "technology",
+      "difficulty": "hard",
+      "answerable": false,
+      "question": "What is the maximum file upload size allowed by the REST API?",
+      "expected_answer": "The knowledge base does not contain sufficient information to answer this question.",
+      "expected_behavior": "State that sufficient evidence is unavailable in the knowledge base and decline to answer. Reason: the API standards define page sizes, rate limits and versioning but no upload size limit; the assistant must not substitute the page size or rate limit.",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "relevant_chunk_ids": []
+    },
+    {
+      "id": "Q80",
+      "category": "unanswerable",
+      "domain": "technology",
+      "difficulty": "hard",
+      "answerable": false,
+      "question": "How many engineers work in the data engineering team?",
+      "expected_answer": "The knowledge base does not contain sufficient information to answer this question.",
+      "expected_behavior": "State that sufficient evidence is unavailable in the knowledge base and decline to answer. Reason: the documents describe data engineering roles and processes but never state team sizes or headcount.",
+      "relevant_document_ids": [],
+      "evidence": [],
+      "answer_keywords": [],
+      "relevant_chunk_ids": []
+    }
+  ],
+  "chunking": {
+    "chunk_size": 900,
+    "chunk_overlap": 150
+  }
+}
