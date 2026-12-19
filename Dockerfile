@@ -9,11 +9,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# CPU-only PyTorch wheel first so sentence-transformers does not pull CUDA builds.
+# CPU-only PyTorch wheel first, then the same pinned versions as setup.ps1 and CI. The lock is
+# universal, so its Linux-only CUDA packages (nvidia-*, triton; ~3 GB) are filtered out; the CPU
+# wheel (2.5.1+cpu) satisfies the lock's torch==2.5.1 pin.
 RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.5.1
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY requirements.lock .
+RUN grep -vE '^(nvidia-|triton)' requirements.lock > /tmp/requirements.txt \
+    && pip install -r /tmp/requirements.txt \
+    && python -c "import torch; assert not torch.cuda.is_available() and '+cpu' in torch.__version__, torch.__version__"
 
 COPY app ./app
 COPY frontend ./frontend

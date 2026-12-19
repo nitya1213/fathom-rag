@@ -351,16 +351,37 @@ extractive generator is used instead. Three features work only when a provider i
 - LLM rewriting of follow-up questions (without an LLM, the previous question is put in front of
   the follow-up).
 
-### Docker
+### Docker (any OS)
+
+With [Docker](https://docs.docker.com/get-docker/) installed, one command runs the whole stack. You
+do not need Python or uv:
 
 ```bash
-docker compose up --build
+git clone https://github.com/nitya1213/fathom-rag.git
+cd fathom-rag
+docker compose up --build        # then open http://127.0.0.1:8501
 ```
 
-This starts Qdrant in server mode, the API (port 8000) and the UI (port 8501).
+This starts three containers:
+
+| Container | What it runs | Port |
+|---|---|---|
+| `qdrant` | Qdrant vector database in server mode | 6333 |
+| `api` | FastAPI backend | 8000 |
+| `frontend` | Streamlit UI | 8501 |
+
+- **Same versions as the local setup.** The image installs CPU-only PyTorch and the same pinned
+  `requirements.lock`, without the GPU packages.
+- **First start.** The API downloads the two models into a cached volume and indexes the sample
+  documents. The UI starts once the API reports healthy, which takes a minute or two.
+- **Data is kept.** Runtime data (database, uploads, graph) lives in Docker volumes and survives
+  restarts. `docker compose down -v` deletes it.
+- **LLM settings** (`LLM_PROVIDER`, `OPENAI_API_KEY`, ...) are read from your shell or a `.env`
+  file. An Ollama server on the host is reached at `host.docker.internal:11434`.
 
 > [!NOTE]
-> The Docker setup has not been built or run yet. The local setup above is the tested path.
+> Every push builds the image in CI, starts all three containers and runs the 15-check smoke test
+> against them.
 
 ---
 
@@ -490,8 +511,13 @@ ruff check .; ruff format --check .
 python scripts/smoke_test.py    # 15 end-to-end checks against the running app
 ```
 
-No test calls a paid API. The LLM providers are tested against `httpx.MockTransport`. CI runs ruff
-and the fast suite on `windows-latest`, using the same lock file as `setup.ps1`.
+No test calls a paid API. The LLM providers are tested against `httpx.MockTransport`.
+
+CI runs two jobs on every push:
+
+- ruff and the fast suite on `windows-latest`, using the same lock file as `setup.ps1`;
+- a Docker job on `ubuntu-latest` that builds the image, starts the full stack and runs the smoke
+  test against it.
 
 ---
 
