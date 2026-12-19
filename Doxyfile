@@ -1,0 +1,20 @@
+# Generate the API reference:  doxygen   (output: docs/api/html/index.html, git-ignored)
+PROJECT_NAME           = Fathom
+PROJECT_BRIEF          = "Cited question answering over documents and tabular data"
+OUTPUT_DIRECTORY       = docs/api
+INPUT                  = app frontend scripts README.md docs
+USE_MDFILE_AS_MAINPAGE = README.md
+RECURSIVE              = YES
+FILE_PATTERNS          = *.py *.md
+EXCLUDE_PATTERNS       = */__pycache__/* */docs/api/*
+PYTHON_DOCSTRING       = YES
+OPTIMIZE_OUTPUT_JAVA   = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+IMAGE_PATH             = docs/images
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES

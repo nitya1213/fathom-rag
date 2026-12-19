@@ -1,4 +1,8 @@
-"""Documents page: upload, status, inspection, deletion and re-indexing."""
+"""!
+@file documents.py
+@brief Documents page: upload, status, inspection, deletion and re-indexing.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -6,10 +10,15 @@ import pandas as pd
 import streamlit as st
 from api_client import ApiClient, ApiError
 
+## File extension -> MIME type sent with uploads (unknown extensions send an empty type).
 MIME = {".pdf": "application/pdf", ".md": "text/markdown", ".markdown": "text/markdown", ".txt": "text/plain"}
 
 
 def _upload(client: ApiClient) -> None:
+    """!
+    @brief Render the upload form, send the files for indexing and report the result per file.
+    @param client API client.
+    """
     with st.form("upload", clear_on_submit=True):
         files = st.file_uploader(
             "PDF, TXT or Markdown files", type=["pdf", "txt", "md", "markdown"], accept_multiple_files=True
@@ -44,6 +53,10 @@ def _upload(client: ApiClient) -> None:
 
 
 def render(client: ApiClient) -> None:
+    """!
+    @brief Render the Documents page: upload, document table, chunk inspection, deletion and re-indexing.
+    @param client API client.
+    """
     st.title("Documents")
     _upload(client)
 

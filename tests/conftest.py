@@ -1,7 +1,10 @@
-"""Shared fixtures.
-
+"""!
+@file conftest.py
+@brief Shared pytest fixtures and test data builders.
+@details
 Tests run fully offline: deterministic hashing embeddings, in-memory Qdrant, a temporary
 SQLite database and a mock LLM. No model downloads or paid API calls are required.
+@author nitya
 """
 
 from __future__ import annotations
@@ -26,6 +29,10 @@ SAMPLE_DIR = PROJECT_ROOT / "data" / "sample_documents"
 
 
 def make_settings(tmp_path: Path, **overrides) -> Settings:
+    """!
+    @brief Build offline test Settings rooted at tmp_path (hashing embeddings, in-memory Qdrant, no LLM); keyword
+           overrides win.
+    """
     values = {
         "_env_file": None,
         "app_env": "test",
@@ -47,16 +54,22 @@ def make_settings(tmp_path: Path, **overrides) -> Settings:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
+    """! @brief Offline test settings with a per-test temporary data directory."""
     return make_settings(tmp_path)
 
 
 @pytest.fixture
 def mock_llm() -> MockLLMProvider:
+    """! @brief Mock LLM provider that records calls and returns a canned or custom response."""
     return MockLLMProvider()
 
 
 @pytest.fixture
 def container(settings: Settings, mock_llm: MockLLMProvider) -> Iterator[AppContainer]:
+    """!
+    @brief Empty AppContainer wired with hashing embeddings, the mock LLM and the lexical reranker; closed after the
+           test.
+    """
     c = AppContainer(
         settings, embedding_provider=HashingEmbeddingProvider(384), llm=mock_llm, reranker=LexicalOverlapReranker()
     )
@@ -66,7 +79,7 @@ def container(settings: Settings, mock_llm: MockLLMProvider) -> Iterator[AppCont
 
 @pytest.fixture
 def loaded_container(container: AppContainer) -> AppContainer:
-    """Container with all synthetic sample documents ingested (sub-folder name = category)."""
+    """! @brief Container with all synthetic sample documents ingested (sub-folder name = category)."""
     for path, category in DocumentService.folder_files(SAMPLE_DIR, container.settings.allowed_extensions):
         container.document_service.ingest_path(path, category=category)
     return container
@@ -74,6 +87,7 @@ def loaded_container(container: AppContainer) -> AppContainer:
 
 @pytest.fixture
 def client(loaded_container: AppContainer) -> Iterator[TestClient]:
+    """! @brief FastAPI TestClient over an app built on the loaded container."""
     app = create_app(container=loaded_container)
     with TestClient(app) as test_client:
         yield test_client
@@ -88,6 +102,7 @@ def make_chunk(
     section: str | None = None,
     page: int | None = None,
 ) -> Chunk:
+    """! @brief Build a Chunk with test defaults; only the text is required."""
     return Chunk(
         chunk_id=chunk_id,
         document_id=document_id,
@@ -103,4 +118,5 @@ def make_chunk(
 
 
 def make_retrieved(text: str, chunk_id: str = "c1", score: float = 1.0, **scores: float) -> RetrievedChunk:
+    """! @brief Wrap make_chunk() in a RetrievedChunk; extra keyword scores replace the default {'vector': score}."""
     return RetrievedChunk(chunk=make_chunk(text, chunk_id=chunk_id), score=score, scores=scores or {"vector": score})

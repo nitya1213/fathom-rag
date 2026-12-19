@@ -1,4 +1,8 @@
-"""Evaluation dataset integrity and the end-to-end evaluation runner (offline embeddings)."""
+"""!
+@file test_evaluation_runner.py
+@brief Evaluation dataset integrity and the end-to-end evaluation runner (offline embeddings).
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -19,10 +23,12 @@ from tests.conftest import SAMPLE_DIR
 
 @pytest.fixture(scope="module")
 def dataset():
+    """! @brief The evaluation dataset loaded once per module."""
     return load_eval_dataset(PROJECT_ROOT / "data" / "evaluation_dataset" / "eval_questions.json", PROJECT_ROOT)
 
 
 def test_dataset_has_the_required_distribution(dataset):
+    """! @brief The dataset has 80 unique questions with the required category, multi-source and analytics counts."""
     assert len(dataset.questions) == 80
     assert Counter(q.category for q in dataset.questions) == Counter(CATEGORY_COUNTS)
     assert len({q.id for q in dataset.questions}) == 80
@@ -32,6 +38,7 @@ def test_dataset_has_the_required_distribution(dataset):
 
 
 def test_every_reference_resolves_and_evidence_is_verbatim(dataset):
+    """! @brief Every referenced document exists and every text evidence quote appears verbatim in its document."""
     for doc_id, meta in dataset.documents.items():
         assert (SAMPLE_DIR / meta["file"]).exists(), doc_id
     texts = {
@@ -50,6 +57,7 @@ def test_every_reference_resolves_and_evidence_is_verbatim(dataset):
 
 
 def test_unanswerable_questions_state_the_expected_behaviour(dataset):
+    """! @brief The 5 unanswerable questions have no evidence and state the expected refusal."""
     unanswerable = [q for q in dataset.questions if not q.answerable]
     assert len(unanswerable) == 5
     for q in unanswerable:
@@ -58,6 +66,7 @@ def test_unanswerable_questions_state_the_expected_behaviour(dataset):
 
 
 def test_validation_script_passes():
+    """! @brief scripts/validate_eval_dataset.py exits 0 and prints 'Validation passed.'."""
     result = subprocess.run(
         [sys.executable, "scripts/validate_eval_dataset.py"], cwd=PROJECT_ROOT, capture_output=True, text=True
     )
@@ -66,6 +75,10 @@ def test_validation_script_passes():
 
 
 def test_runner_produces_bounded_metrics_and_saves_report(loaded_container: AppContainer):
+    """!
+    @brief A run returns metrics in [0, 1] for every configuration, correct analytics answers, and saves JSON,
+           Markdown and database records.
+    """
     categories = ["factual", "multi_document", "analytical", "unanswerable"]
     report = loaded_container.evaluation.run(k=5, include_answers=True, categories=categories)
     assert report["dataset"]["questions"] == 15 + 15 + 10 + 5
@@ -103,10 +116,12 @@ def test_runner_produces_bounded_metrics_and_saves_report(loaded_container: AppC
 
 
 def test_runner_requires_documents(container: AppContainer):
+    """! @brief Running the evaluation on an empty knowledge base raises ValidationError."""
     with pytest.raises(ValidationError):
         container.evaluation.run(limit=1)
 
 
 def test_runner_rejects_unknown_configurations(loaded_container: AppContainer):
+    """! @brief An unknown retrieval configuration name raises ValidationError."""
     with pytest.raises(ValidationError):
         loaded_container.evaluation.run(retrieval_configs=["v9_magic"], include_answers=False)

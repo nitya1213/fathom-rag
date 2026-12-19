@@ -1,10 +1,13 @@
-"""Retrieval use-case: one entry point for every retrieval strategy.
-
+"""!
+@file retrieval_service.py
+@brief Retrieval use-case: one entry point for every retrieval strategy.
+@details
 semantic -> dense vector search
 keyword  -> BM25
 hybrid   -> dense + BM25 fused with RRF
 graph    -> knowledge-graph passages fused (RRF) with hybrid results
 Each strategy optionally reranks its candidate pool with the cross-encoder.
+@author nitya
 """
 
 from __future__ import annotations
@@ -26,6 +29,15 @@ logger = get_logger(__name__)
 
 @dataclass
 class RetrievalOutcome:
+    """!
+    @brief Result of one retrieval call.
+    @par Fields
+    - reranker_status: "applied", "disabled" (not requested) or "unavailable" (no model).
+    - candidates: Size of the candidate pool before reranking/truncation.
+    - timings_ms: Milliseconds per stage ("retrieval", "rerank").
+    - graph: Graph search details for the graph strategy, otherwise None.
+    """
+
     query: str
     strategy: str
     results: list[RetrievedChunk]
@@ -36,11 +48,15 @@ class RetrievalOutcome:
 
     @property
     def reranked(self) -> bool:
+        """! @brief True when the cross-encoder was applied."""
         return self.reranker_status == "applied"
 
 
 class RetrievalService:
-    """Single entry point for every retrieval strategy, with optional cross-encoder reranking; entry point ``search``."""
+    """!
+    @brief Single entry point for every retrieval strategy, with optional cross-encoder reranking.
+    @details Entry point: ``search``.
+    """
 
     def __init__(
         self,
@@ -54,6 +70,18 @@ class RetrievalService:
         graph_max_hops: int = 2,
         rrf_k: int = 60,
     ) -> None:
+        """!
+        @brief Wire the retrievers.
+        @param vector Dense retriever.
+        @param keyword BM25 retriever.
+        @param hybrid Dense + BM25 retriever.
+        @param graph Knowledge-graph retriever.
+        @param reranker Cross-encoder reranker, or None to disable reranking.
+        @param default_top_k Results returned when top_k is not given.
+        @param default_candidate_k Candidate pool size for reranking when candidate_k is not given.
+        @param graph_max_hops Maximum graph traversal depth for the graph strategy.
+        @param rrf_k RRF constant used to fuse graph and hybrid results.
+        """
         self.vector = vector
         self.keyword = keyword
         self.hybrid = hybrid
@@ -66,10 +94,16 @@ class RetrievalService:
 
     @property
     def reranker_available(self) -> bool:
+        """! @brief True when a reranker is configured and its model loaded."""
         return self.reranker is not None and self.reranker.available
 
     def score_relevance(self, query: str, items: list[RetrievedChunk]) -> list[float] | None:
-        """Cross-encoder relevance of ``items`` to ``query`` (input order), or ``None`` without a reranker."""
+        """!
+        @brief Cross-encoder relevance of ``items`` to ``query`` (input order), or ``None`` without a reranker.
+        @param query Query to score against.
+        @param items Passages to score.
+        @return One rerank score per item, or None when items is empty or no reranker is available.
+        """
         if not items or not self.reranker_available:
             return None
         scored = {r.chunk_id: r.scores["rerank"] for r in self.reranker.rerank(query, items, len(items))}
@@ -85,6 +119,19 @@ class RetrievalService:
         use_reranker: bool = True,
         search_filter: SearchFilter | None = None,
     ) -> RetrievalOutcome:
+        """!
+        @brief Retrieve passages with the given strategy and optionally rerank them.
+        @details With reranking, candidate_k candidates are retrieved and the cross-encoder keeps the
+        best top_k; without it, only top_k are retrieved.
+        @param query Search query.
+        @param strategy "semantic", "keyword", "hybrid" or "graph".
+        @param top_k Number of results; default_top_k when None.
+        @param candidate_k Candidate pool size for reranking (never below top_k); default_candidate_k when None.
+        @param use_reranker Rerank with the cross-encoder if available.
+        @param search_filter Optional metadata filter.
+        @return The retrieval outcome with results, reranker status and timings.
+        @throws ValueError If strategy is not a valid RetrievalStrategy.
+        """
         strategy = RetrievalStrategy(strategy)
         top_k = top_k or self.default_top_k
         candidate_k = max(candidate_k or self.default_candidate_k, top_k)

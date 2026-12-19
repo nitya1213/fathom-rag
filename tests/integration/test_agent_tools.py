@@ -1,4 +1,8 @@
-"""Controlled tool layer: schema validation, failure isolation, filters and planner limits."""
+"""!
+@file test_agent_tools.py
+@brief Controlled tool layer: schema validation, failure isolation, filters and planner limits.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ from app.retrieval.vector_store import SearchFilter
 
 
 def test_registry_exposes_only_whitelisted_tools_with_schemas(loaded_container: AppContainer):
+    """! @brief The registry exposes exactly the six whitelisted tools, each with an object JSON schema."""
     names = set(loaded_container.tools.names)
     assert names == {
         "search_documents",
@@ -29,6 +34,7 @@ def test_registry_exposes_only_whitelisted_tools_with_schemas(loaded_container: 
 
 
 def test_unknown_tool_and_invalid_arguments_are_rejected(loaded_container: AppContainer):
+    """! @brief Unknown tools and invalid arguments return failed results that name the bad fields."""
     tools = loaded_container.tools
     unknown = tools.execute("run_shell", {"command": "ls"})
     assert not unknown.ok and "Unknown tool" in unknown.summary
@@ -40,10 +46,13 @@ def test_unknown_tool_and_invalid_arguments_are_rejected(loaded_container: AppCo
 
 
 def test_tool_exceptions_become_failed_results():
+    """! @brief An exception inside a tool is caught and returned as a failed result."""
+
     class NoArgs(BaseModel):
         pass
 
     def broken(_: BaseModel, __: ToolContext) -> ToolResult:
+        """! @brief Tool handler that always raises."""
         raise RuntimeError("boom")
 
     registry = ToolRegistry()
@@ -53,6 +62,7 @@ def test_tool_exceptions_become_failed_results():
 
 
 def test_search_tool_respects_request_filter(loaded_container: AppContainer):
+    """! @brief search_documents only returns chunks allowed by the request's document filter."""
     doc = next(d for d in loaded_container.documents.list_documents() if d.name == "business_kpi_handbook.md")
     ctx = ToolContext(search_filter=SearchFilter(document_ids=[doc.document_id]))
     result = loaded_container.tools.execute("search_documents", {"query": "service level agreement uptime"}, ctx)
@@ -61,6 +71,7 @@ def test_search_tool_respects_request_filter(loaded_container: AppContainer):
 
 
 def test_structured_analytics_tool_matches_pandas(loaded_container: AppContainer):
+    """! @brief run_analytics matches a direct pandas computation and rejects unknown metrics."""
     query = {"operation": "aggregate", "metric": "profit", "aggregation": "sum", "filters": {"channel": ["Online"]}}
     result = loaded_container.tools.execute("run_analytics", {"query": query})
     assert result.ok and result.analytics is not None
@@ -72,9 +83,11 @@ def test_structured_analytics_tool_matches_pandas(loaded_container: AppContainer
 
 
 def test_llm_planner_is_capped_at_max_steps(loaded_container: AppContainer, mock_llm):
+    """! @brief An LLM planner that never finishes is stopped after max_steps tool calls."""
     counter = itertools.count()
 
     def responder(messages):
+        """! @brief Planner reply that always requests a new, distinct search."""
         if "Available tools" in messages[0]["content"]:
             query = f"change approval policy detail {next(counter)}"
             return json.dumps({"action": "call_tool", "tool": "search_documents", "arguments": {"query": query}})
@@ -88,6 +101,7 @@ def test_llm_planner_is_capped_at_max_steps(loaded_container: AppContainer, mock
 
 
 def test_llm_planner_refuses_repeated_calls(loaded_container: AppContainer, mock_llm):
+    """! @brief An identical repeated tool call is refused and recorded as an error."""
     action = {"action": "call_tool", "tool": "search_documents", "arguments": {"query": "change approval"}}
     mock_llm.responder = lambda messages: json.dumps(action)
     run = loaded_container.orchestrator.run(

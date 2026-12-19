@@ -1,3 +1,9 @@
+"""!
+@file retrieval.py
+@brief Retrieval routes: inspect search results and the knowledge graph without generating an answer.
+@author nitya
+"""
+
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import AppContainer, get_container
@@ -8,6 +14,10 @@ from app.retrieval.vector_store import SearchFilter
 router = APIRouter(prefix="/retrieval", tags=["retrieval"])
 
 
+## @brief Run one retrieval strategy (semantic/keyword/hybrid/graph) and assess the evidence.
+#  @param request Query, strategy, top_k/candidate_k, reranker flag and document/category filters.
+#  @param container Dependency container (injected).
+#  @return Ranked results with per-stage scores, evidence report and timings.
 @router.post("/search", response_model=SearchResponse, summary="Inspect retrieval (semantic/keyword/hybrid/graph)")
 def search(request: SearchRequest, container: AppContainer = Depends(get_container)) -> SearchResponse:
     search_filter = SearchFilter(document_ids=request.document_ids, categories=request.categories)
@@ -32,6 +42,10 @@ def search(request: SearchRequest, container: AppContainer = Depends(get_contain
     )
 
 
+## @brief Search the knowledge graph for entities, relation facts and connecting paths.
+#  @param request Query, hop limit, fact limit and number of supporting chunks.
+#  @param container Dependency container (injected).
+#  @return Entities, facts, paths, supporting chunks and graph stats.
 @router.post("/graph-search", response_model=GraphSearchResponse, summary="Knowledge-graph entity/relation search")
 def graph_search(request: GraphSearchRequest, container: AppContainer = Depends(get_container)) -> GraphSearchResponse:
     result = container.graph_retriever.search(
@@ -42,12 +56,22 @@ def graph_search(request: GraphSearchRequest, container: AppContainer = Depends(
     return GraphSearchResponse(**data, graph_stats=container.graph.stats())
 
 
+## @brief Most connected knowledge-graph entities.
+#  @param limit Number of entities, clamped to 1-200.
+#  @param container Dependency container (injected).
+#  @return Dict with graph stats and the entities.
 @router.get("/graph/entities", summary="Most connected knowledge-graph entities")
 def graph_entities(limit: int = 25, container: AppContainer = Depends(get_container)) -> dict:
     return {"stats": container.graph.stats(), "entities": container.graph.top_entities(min(max(limit, 1), 200))}
 
 
 def _result_row(rank: int, r: RetrievedChunk) -> dict:
+    """!
+    @brief Flatten a retrieved chunk into a JSON row for the API.
+    @param rank 1-based rank.
+    @param r The retrieved chunk.
+    @return Dict with chunk metadata, text and scores rounded to 4 decimals.
+    """
     return {
         "rank": rank,
         "chunk_id": r.chunk_id,

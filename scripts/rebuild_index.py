@@ -1,3 +1,7 @@
+## @file rebuild_index.py
+#  @brief Rebuild vectors and the knowledge graph from stored documents.
+#  @details The module docstring below is the --help text, so it stays a plain docstring.
+#  @author nitya
 """Rebuild vectors and the knowledge graph from stored documents.
 
 Use after changing the embedding model (``--recreate``) or chunking settings (``--rechunk``).
@@ -24,6 +28,11 @@ from app.core.logging import configure_logging  # noqa: E402
 
 
 def main() -> int:
+    """!
+    @brief Parse the arguments and re-index all stored documents.
+    @details --recreate also implies --rechunk.
+    @return Exit code: 0 on success, 1 if any document failed.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--recreate", action="store_true", help="Recreate the vector collection")
     parser.add_argument("--rechunk", action="store_true", help="Re-chunk documents from stored files")
@@ -46,6 +55,11 @@ def main() -> int:
 
 
 def _drop_collection(settings) -> None:
+    """!
+    @brief Delete the Qdrant collection, connecting to the server (QDRANT_URL) or the embedded store.
+    @param settings Application settings.
+    @throws VectorStoreError If the collection cannot be dropped.
+    """
     from qdrant_client import QdrantClient
 
     if settings.qdrant_url:

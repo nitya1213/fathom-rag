@@ -1,7 +1,10 @@
-"""Question decomposition for controlled multi-step retrieval.
-
+"""!
+@file reasoning.py
+@brief Question decomposition for controlled multi-step retrieval.
+@details
 Only *sub-questions* and *evidence summaries* are surfaced to the user - never hidden
 chain-of-thought.
+@author nitya
 """
 
 from __future__ import annotations
@@ -15,7 +18,15 @@ logger = get_logger(__name__)
 
 
 def decompose_question(question: str, llm: LLMProvider | None = None, max_parts: int = 4) -> list[str]:
-    """Split a complex question into focused retrieval sub-questions (deterministic first, LLM optional)."""
+    """!
+    @brief Split a complex question into focused retrieval sub-questions (deterministic first, LLM optional).
+    @details Uses the rule-based analysis when it finds several aspects; otherwise asks the LLM (if
+    any) for 1..max_parts sub-questions. LLM errors are logged and ignored.
+    @param question The user's question.
+    @param llm Optional LLM used when the rules find a single aspect.
+    @param max_parts Maximum number of sub-questions.
+    @return The sub-questions, or [question] when it cannot or need not be split.
+    """
     q = question.strip()
     analysis = analyze_question(q)
     if analysis.multi_aspect:

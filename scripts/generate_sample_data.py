@@ -1,5 +1,7 @@
-"""Generate the synthetic demo data (deterministic).
-
+"""!
+@file generate_sample_data.py
+@brief Generate the synthetic demo data (deterministic).
+@details
 * PDF documents rendered from ``scripts/pdf_sources/*.md`` into
   ``data/sample_documents/<category>/`` (exercises PDF ingestion and page-level citations).
 * ``data/structured/retail_sales.csv`` - a weekly retail sales dataset for 2025, plus
@@ -8,6 +10,7 @@
 All content is synthetic and company-independent.
 
 Usage: python scripts/generate_sample_data.py
+@author nitya
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ PDF_SOURCES = ROOT / "scripts" / "pdf_sources"
 DOCS_DIR = ROOT / "data" / "sample_documents"
 STRUCTURED_DIR = ROOT / "data" / "structured"
 
+## PDF source file stem -> category sub-folder of the generated PDF.
 PDF_CATEGORY = {
     "software_architecture_patterns": "technology",
     "model_evaluation_metrics": "ai_ml",
@@ -46,15 +50,26 @@ LINE_FACTOR = 1.35
 
 
 def _clean_inline(text: str) -> str:
+    """!
+    @brief Remove inline Markdown (bold and code markers) and trim the text.
+    @param text Markdown text.
+    @return Plain text.
+    """
     return re.sub(r"`([^`]*)`", r"\1", re.sub(r"\*\*([^*]+)\*\*", r"\1", text)).strip()
 
 
 def _markdown_blocks(source: str) -> list[tuple[str, str]]:
-    """Split a small Markdown subset into (kind, text) blocks: h1, h2, para, bullet, row."""
+    """!
+    @brief Split a small Markdown subset into (kind, text) blocks: h1, h2, para, bullet, row.
+    @details Table separator rows are dropped and indented continuation lines are joined to their bullet.
+    @param source Markdown text.
+    @return The blocks in document order.
+    """
     blocks: list[tuple[str, str]] = []
     paragraph: list[str] = []
 
     def flush() -> None:
+        """! @brief Close the current paragraph, if any, as one "para" block."""
         if paragraph:
             blocks.append(("para", _clean_inline(" ".join(paragraph))))
             paragraph.clear()
@@ -87,6 +102,14 @@ def _markdown_blocks(source: str) -> list[tuple[str, str]]:
 
 
 def _wrap(text: str, font: str, size: float, width: float) -> list[str]:
+    """!
+    @brief Greedy word wrap using the real width of the text in the given font.
+    @param text Text to wrap.
+    @param font PyMuPDF font name.
+    @param size Font size in points.
+    @param width Available line width in points.
+    @return The wrapped lines.
+    """
     lines: list[str] = []
     current = ""
     for word in text.split():
@@ -102,7 +125,15 @@ def _wrap(text: str, font: str, size: float, width: float) -> list[str]:
 
 
 def render_pdf(source_path: Path, output_path: Path) -> int:
-    """Render one Markdown source to PDF; each block is one text object so extraction keeps paragraphs."""
+    """!
+    @brief Render one Markdown source to an A4 PDF with page numbers.
+    @details Each block is one text object so extraction keeps paragraphs. Headings are kept with the
+    lines that follow them. Fixed metadata dates and no new file ID keep the bytes (and document IDs)
+    reproducible.
+    @param source_path Markdown source file.
+    @param output_path PDF file to write; parent folders are created.
+    @return Number of pages written.
+    """
     blocks = _markdown_blocks(source_path.read_text(encoding="utf-8"))
     title = next((text for kind, text in blocks if kind == "h1"), source_path.stem.replace("_", " ").title())
     doc = fitz.open()
@@ -141,6 +172,11 @@ def render_pdf(source_path: Path, output_path: Path) -> int:
 
 
 def generate_pdfs() -> list[Path]:
+    """!
+    @brief Render every Markdown file in scripts/pdf_sources/ to data/sample_documents/{category}/{name}.pdf.
+    @details The category comes from PDF_CATEGORY ("general" if the file is not listed).
+    @return Paths of the written PDFs.
+    """
     written = []
     for source in sorted(PDF_SOURCES.glob("*.md")):
         category = PDF_CATEGORY.get(source.stem, "general")
@@ -185,6 +221,14 @@ WEEKS = 52
 
 
 def generate_retail_sales(seed: int = 7) -> pd.DataFrame:
+    """!
+    @brief Generate the weekly retail sales rows for 2025.
+    @details One row per week x region x channel x product x segment. Units are Poisson-distributed
+    around base units x region x channel x segment x monthly seasonality x a gentle yearly growth trend;
+    orders, sessions, price and cost get small random variation. The fixed seed keeps the output deterministic.
+    @param seed Random seed.
+    @return The dataset (date, dimensions, units_sold, orders, sessions, revenue, cost).
+    """
     rng = np.random.default_rng(seed)
     rows = []
     for week in range(WEEKS):
@@ -223,6 +267,7 @@ def generate_retail_sales(seed: int = 7) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+## Schema file content: dimensions, measures and derived measures with labels, units and synonyms.
 RETAIL_SCHEMA = {
     "name": "Retail Sales",
     "synthetic": True,
@@ -290,6 +335,7 @@ RETAIL_SCHEMA = {
 
 
 def main() -> None:
+    """! @brief Write the sample PDFs, the retail sales CSV and its schema file."""
     generate_pdfs()
     STRUCTURED_DIR.mkdir(parents=True, exist_ok=True)
     df = generate_retail_sales()

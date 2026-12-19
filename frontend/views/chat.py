@@ -1,4 +1,8 @@
-"""Chat page: grounded Q&A with citations, retrieval details and conversation history."""
+"""!
+@file chat.py
+@brief Chat page: grounded Q&A with citations, retrieval details and conversation history.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -11,11 +15,18 @@ from api_client import ApiClient, ApiError
 
 from views.common import ROUTE_LABELS, document_options, render_analytics_result, render_contexts
 
+## Evaluation question categories used to pick one example question each.
 EXAMPLE_CATEGORIES = ["factual", "multi_document", "comparison", "multi_hop", "summarization", "unanswerable"]
 
 
 def _examples(client: ApiClient) -> list[str]:
-    """One labelled question per category plus a dataset question, all fetched from the API."""
+    """!
+    @brief Example questions: one labelled question per category plus a dataset question, all fetched from the API.
+    @details Cached in the session state, so the API is only asked once per session. Failures leave the
+    affected examples out.
+    @param client API client.
+    @return The example questions.
+    """
     if "chat_examples" not in st.session_state:
         examples: list[str] = []
         try:
@@ -33,6 +44,12 @@ def _examples(client: ApiClient) -> list[str]:
 
 
 def _settings(client: ApiClient) -> dict:
+    """!
+    @brief Render the chat settings in the sidebar and collect them as request options.
+    @details Strategy and the LLM planner are only offered for the V2 pipeline; reranking is always off for V1.
+    @param client API client (used to list documents for the document filter).
+    @return Chat request options; keys starting with "_" (e.g. "_streaming") are UI-only and not sent.
+    """
     st.sidebar.subheader("Chat settings")
     mode = st.sidebar.radio(
         "Pipeline", ["v2", "v1"], horizontal=True, format_func=lambda m: "V2 advanced" if m == "v2" else "V1 basic RAG"
@@ -70,6 +87,11 @@ def _settings(client: ApiClient) -> dict:
 
 
 def _session(client: ApiClient) -> str:
+    """!
+    @brief Get the conversation id, creating one on first use, and load its stored history once.
+    @param client API client.
+    @return The session id.
+    """
     if "session_id" not in st.session_state:
         st.session_state.session_id = f"ui-{uuid.uuid4().hex[:10]}"
         st.session_state.messages = []
@@ -87,10 +109,20 @@ def _session(client: ApiClient) -> str:
 
 
 def _score_color(value: float) -> str:
+    """!
+    @brief Badge colour for a 0..1 score.
+    @param value The score.
+    @return "green" for >= 0.99, "orange" for >= 0.5, otherwise "red".
+    """
     return "green" if value >= 0.99 else "orange" if value >= 0.5 else "red"
 
 
 def _quality_badges(response: dict) -> list[str]:
+    """!
+    @brief Build the faithfulness, completeness and insufficient-evidence badges for an answer.
+    @param response Chat response.
+    @return Streamlit markdown badge strings.
+    """
     quality = response.get("quality") or {}
     validation = response.get("validation") or {}
     badges = []
@@ -111,7 +143,10 @@ def _quality_badges(response: dict) -> list[str]:
 
 
 def _render_quality(response: dict) -> None:
-    """What each score measures and how it was obtained (never a bare 100%)."""
+    """!
+    @brief Explain what each quality score measures and how it was obtained (never a bare 100%).
+    @param response Chat response.
+    """
     quality = response.get("quality") or {}
     if not quality:
         return
@@ -141,6 +176,10 @@ def _render_quality(response: dict) -> None:
 
 
 def _render_generation_mode(response: dict) -> None:
+    """!
+    @brief Show the limitations of extractive (no-LLM) answers, or the response notice for other modes.
+    @param response Chat response.
+    """
     generation = response.get("generation") or {}
     if generation.get("mode") != "extractive":
         if response.get("notice"):
@@ -155,6 +194,11 @@ def _render_generation_mode(response: dict) -> None:
 
 
 def _render_citations(response: dict, key: str) -> None:
+    """!
+    @brief Show the citations with the claims they support, and the claim-level validation table.
+    @param response Chat response.
+    @param key Unique suffix for widget keys.
+    """
     citations = response.get("citations") or []
     if not citations:
         return
@@ -184,6 +228,12 @@ def _render_citations(response: dict, key: str) -> None:
 
 
 def _tool_input(arguments: dict) -> str:
+    """!
+    @brief Short, readable summary of a tool call's arguments for the tool-call table.
+    @param arguments Tool call arguments.
+    @return The query or question if present, the passage count for chunk ids, otherwise "k=v" pairs
+            cut to 120 characters.
+    """
     if "query" in arguments:
         return str(arguments["query"])
     if "question" in arguments:
@@ -194,7 +244,13 @@ def _tool_input(arguments: dict) -> str:
 
 
 def _render_process(response: dict, key: str) -> None:
-    """Observable pipeline decisions and tool results; no model chain-of-thought is shown."""
+    """!
+    @brief Show how the answer was produced: observable pipeline decisions and tool results.
+    @details Covers query analysis, route, retrieval settings, evidence check, coverage of the question's
+    parts, sources, tool calls, pipeline steps and timings. No model chain-of-thought is shown.
+    @param response Chat response.
+    @param key Unique suffix for widget keys.
+    """
     route = response.get("route") or {}
     analysis = response.get("analysis") or {}
     coverage = response.get("coverage") or {}
@@ -282,6 +338,12 @@ def _render_process(response: dict, key: str) -> None:
 
 
 def _render_details(response: dict, key: str) -> None:
+    """!
+    @brief Show everything below an assistant answer: badges, warnings, quality, citations, analytics,
+    passages, graph facts and the process view.
+    @param response Chat response; nothing is shown when it is empty.
+    @param key Unique suffix for widget keys.
+    """
     if not response:
         return
     route = (response.get("route") or {}).get("route")
@@ -324,6 +386,17 @@ def _render_details(response: dict, key: str) -> None:
 
 
 def _ask(client: ApiClient, question: str, session_id: str, options: dict) -> dict:
+    """!
+    @brief Send the question and show the answer, streamed token by token or all at once.
+    @details When streaming, the final verified answer is shown again if the validator changed the
+    streamed draft.
+    @param client API client.
+    @param question The user's question.
+    @param session_id Conversation id.
+    @param options Options from _settings(); keys starting with an underscore are UI-only and not sent.
+    @return The final chat response (empty dict if the stream ended without an "end" event).
+    @throws ApiError If the request fails or the stream reports an error.
+    """
     payload = {k: v for k, v in options.items() if not k.startswith("_")}
     payload.update(question=question, session_id=session_id)
     if not options["_streaming"]:
@@ -337,6 +410,11 @@ def _ask(client: ApiClient, question: str, session_id: str, options: dict) -> di
     status.caption("Retrieving evidence...")
 
     def tokens():
+        """!
+        @brief Yield answer tokens from the stream; update the status line and store the final response.
+        @return Generator of token strings.
+        @throws ApiError If the stream sends an "error" event.
+        """
         for event in client.stream_chat(payload):
             if event["type"] == "start":
                 route = (event.get("route") or {}).get("route")
@@ -357,6 +435,10 @@ def _ask(client: ApiClient, question: str, session_id: str, options: dict) -> di
 
 
 def render(client: ApiClient) -> None:
+    """!
+    @brief Render the Chat page: settings, session controls, example questions, history and the new turn.
+    @param client API client.
+    """
     st.title("Chat")
     options = _settings(client)
     session_id = _session(client)

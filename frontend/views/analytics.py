@@ -1,7 +1,10 @@
-"""Analytics page: deterministic pandas analytics over the configured structured dataset.
-
+"""!
+@file analytics.py
+@brief Analytics page: deterministic pandas analytics over the configured structured dataset.
+@details
 Every option on this page (measures, dimensions, filter values, time grains, examples) comes from
 the dataset schema returned by the API, so the page works unchanged for any CSV + schema file.
+@author nitya
 """
 
 from __future__ import annotations
@@ -14,11 +17,20 @@ from api_client import ApiClient, ApiError
 
 from views.common import render_analytics_result
 
+## Structured query operations offered in the builder.
 OPERATIONS = ["aggregate", "rank", "share", "trend", "compare_periods", "count_distinct", "describe"]
+## Operations that need a measure; the builder only sends "metric" for these.
 NEEDS_METRIC = {"aggregate", "rank", "share", "trend", "compare_periods"}
 
 
 def _builder(client: ApiClient, info: dict) -> None:
+    """!
+    @brief Render the structured query form and run the query it describes.
+    @details Turns the form values into a structured query (operation, metric, grouping, per-period,
+    filters, date range, compared periods) and shows the result. "(none)" choices are left out.
+    @param client API client.
+    @param info Dataset info (measures, dimensions, time grains, date range) from the API.
+    """
     measures = {m["label"]: m["name"] for m in info["measures"]}
     dimensions = {d["label"]: d["name"] for d in info["dimensions"]}
     grains = info.get("time_grains") or []
@@ -77,6 +89,10 @@ def _builder(client: ApiClient, info: dict) -> None:
 
 
 def render(client: ApiClient) -> None:
+    """!
+    @brief Render the Analytics page: dataset summary, natural-language questions, query builder, preview.
+    @param client API client.
+    """
     st.title("Analytics")
     try:
         data = client.dataset(rows=25)

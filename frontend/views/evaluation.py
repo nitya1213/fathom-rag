@@ -1,4 +1,9 @@
-"""Evaluation page: run the labelled evaluation and compare pipelines. Shows only measured results."""
+"""!
+@file evaluation.py
+@brief Evaluation page: run the labelled evaluation and compare pipelines.
+@details Shows only measured results; nothing on the page is precomputed or simulated.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -6,6 +11,7 @@ import pandas as pd
 import streamlit as st
 from api_client import ApiClient, ApiError
 
+## Retrieval configurations the evaluation runner can compare.
 RETRIEVAL_CONFIGS = [
     "v1_semantic",
     "bm25_keyword",
@@ -14,10 +20,16 @@ RETRIEVAL_CONFIGS = [
     "graph_hybrid",
     "graph_hybrid_rerank",
 ]
+## Answer pipelines the evaluation runner can compare.
 ANSWER_CONFIGS = ["v1_basic_rag", "v2_advanced_rag"]
 
 
 def _metrics_frame(section: dict) -> pd.DataFrame:
+    """!
+    @brief Build a table with one row per configuration: its metrics, question count and average latency.
+    @param section Report section ("retrieval" or "answers"): configuration name -> results.
+    @return Data frame indexed by configuration name.
+    """
     rows = []
     for name, data in section.items():
         row = {
@@ -31,6 +43,12 @@ def _metrics_frame(section: dict) -> pd.DataFrame:
 
 
 def _breakdowns(section: dict, metric: str) -> None:
+    """!
+    @brief Show one metric broken down by question category and by domain, one expander each.
+    @details A breakdown is skipped when no configuration has data for it.
+    @param section Report section ("retrieval" or "answers"): configuration name -> results.
+    @param metric Metric name to break down, e.g. "recall@5" or "correct".
+    """
     for dimension in ("by_category", "by_domain"):
         table = {
             name: {group: values.get(metric) for group, values in (data.get(dimension) or {}).items()}
@@ -43,6 +61,11 @@ def _breakdowns(section: dict, metric: str) -> None:
 
 
 def _show_report(report: dict) -> None:
+    """!
+    @brief Show an evaluation report: run summary, missing labelled documents, metric tables, charts and
+    per-question results.
+    @param report Evaluation report as returned by the backend.
+    """
     system = report.get("system", {})
     st.caption(
         f"Run `{report['run_id']}` at {report['created_at']} - {report['dataset']['questions']} questions "
@@ -74,6 +97,10 @@ def _show_report(report: dict) -> None:
 
 
 def render(client: ApiClient) -> None:
+    """!
+    @brief Render the Evaluation page: run form, latest run and previous runs.
+    @param client API client.
+    """
     st.title("Evaluation")
     st.caption(
         "Metrics are computed by the backend evaluation runner on `data/evaluation_dataset/eval_questions.json`. "

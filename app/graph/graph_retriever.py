@@ -1,5 +1,7 @@
-"""Graph-based retrieval (the "Graph" in GraphRAG).
-
+"""!
+@file graph_retriever.py
+@brief Graph-based retrieval (the "Graph" in GraphRAG).
+@details
 1. **Entity linking** - map query n-grams to graph nodes (exact key / alias match first,
    then token-subset match for multi-word entities).
 2. **Multi-hop traversal** - breadth-first expansion up to ``max_hops`` over the
@@ -8,6 +10,7 @@
    path is added so "how is X related to Y" questions get the bridging facts.
 4. **Grounding** - facts carry the chunk IDs they were extracted from; those chunks are
    returned as citable passages, so graph answers are still cited to source text.
+@author nitya
 """
 
 from __future__ import annotations
@@ -24,7 +27,9 @@ from app.graph.graph_builder import NetworkXGraphStore
 from app.persistence.repositories import DocumentRepository
 from app.retrieval.vector_store import SearchFilter
 
+## Strength of a co-occurrence edge relative to an explicit relation (1.0).
 CO_OCCURRENCE_WEIGHT = 0.25
+## Single-word entities too generic to prefer when more specific entities are linked.
 _GENERIC_SINGLE_TOKENS = {
     "data",
     "day",
@@ -44,6 +49,15 @@ _GENERIC_SINGLE_TOKENS = {
 
 @dataclass
 class GraphSearchResult:
+    """!
+    @brief Result of a graph search.
+    @par Fields
+    - entities: Linked query entities (id, label, type, degree).
+    - facts: Scored facts from traversal and connecting paths.
+    - chunks: Source passages the facts were extracted from, scored by fact weight.
+    - paths: Connecting paths between linked entities, as lists of node labels.
+    """
+
     query: str
     entities: list[dict] = field(default_factory=list)
     facts: list[GraphFact] = field(default_factory=list)
@@ -51,6 +65,7 @@ class GraphSearchResult:
     paths: list[list[str]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        """! @brief The result as a JSON-ready dict."""
         return {
             "query": self.query,
             "entities": self.entities,
@@ -61,12 +76,27 @@ class GraphSearchResult:
 
 
 class GraphRetriever:
+    """! @brief Links query entities to the knowledge graph, traverses it and returns cited facts and passages."""
+
     def __init__(self, store: NetworkXGraphStore, documents: DocumentRepository) -> None:
+        """!
+        @brief Create the retriever.
+        @param store The knowledge graph store.
+        @param documents Repository used to load the source chunks of the facts.
+        """
         self.store = store
         self.documents = documents
 
     # ------------------------------------------------------------ linking
     def link_entities(self, query: str, max_entities: int = 6) -> list[str]:
+        """!
+        @brief Map query n-grams (longest first, up to 6 words) to graph nodes.
+        @details Exact key / alias matches come first; with fewer than two matches, multi-word entities whose
+        words all appear in the query are added. Generic single tokens are dropped when better matches exist.
+        @param query The user's question.
+        @param max_entities Maximum number of entities to return.
+        @return Node ids of the linked entities.
+        """
         graph = self.store.graph
         if graph.number_of_nodes() == 0:
             return []
@@ -107,6 +137,15 @@ class GraphRetriever:
         top_k: int = 5,
         search_filter: SearchFilter | None = None,
     ) -> GraphSearchResult:
+        """!
+        @brief Link entities, expand the graph around them, add connecting paths and fetch the source chunks.
+        @param query The user's question.
+        @param max_hops Traversal depth; connecting paths may be one hop longer.
+        @param max_facts Maximum number of facts kept (highest weight first).
+        @param top_k Maximum number of source chunks returned.
+        @param search_filter Optional filter the returned chunks must match.
+        @return The search result (empty when no entity is linked).
+        """
         result = GraphSearchResult(query=query)
         with self.store._lock:
             graph = self.store.graph
@@ -142,6 +181,14 @@ class GraphRetriever:
         return result
 
     def _expand(self, graph: nx.MultiDiGraph, seeds: list[str], max_hops: int) -> list[GraphFact]:
+        """!
+        @brief Breadth-first expansion from the seed entities over incoming and outgoing edges.
+        @details Co-occurrence edges are only used on the first hop and are never followed further.
+        @param graph The knowledge graph.
+        @param seeds Linked entity node ids.
+        @param max_hops Maximum hop distance.
+        @return Facts for every visited edge, weighted by hop.
+        """
         facts: list[GraphFact] = []
         frontier = set(seeds)
         visited = set(seeds)
@@ -167,6 +214,16 @@ class GraphRetriever:
     def _paths(
         self, graph: nx.MultiDiGraph, seeds: list[str], result: GraphSearchResult, cutoff: int
     ) -> list[GraphFact]:
+        """!
+        @brief Facts along the shortest paths between pairs of seed entities (at most 6 pairs).
+        @details Bridging facts get 1.5x weight, ``on_path`` set and the id of their path; the paths themselves
+        are appended to ``result.paths``.
+        @param graph The knowledge graph.
+        @param seeds Linked entity node ids.
+        @param result Search result whose ``paths`` list is extended.
+        @param cutoff Maximum path length in hops.
+        @return The path facts.
+        """
         if len(seeds) < 2:
             return []
         undirected = graph.to_undirected(as_view=True)
@@ -197,6 +254,17 @@ class GraphRetriever:
 
     @staticmethod
     def _fact(graph: nx.MultiDiGraph, u: str, v: str, data: dict, hop: int) -> GraphFact:
+        """!
+        @brief Turn an edge into a scored fact.
+        @details weight = strength * (1 + 0.2 * min(support, 5)) / hop, where strength is 1.0 for explicit
+        relations and CO_OCCURRENCE_WEIGHT for co-occurrence, and support is the number of supporting mentions.
+        @param graph The knowledge graph (for node labels).
+        @param u Source node id.
+        @param v Target node id.
+        @param data Edge attributes.
+        @param hop Hop distance from the seed entities.
+        @return The fact with its evidence chunk ids and first evidence sentence.
+        """
         support = sum(data["documents"].values())
         strength = 1.0 if data["relation"] != "co_occurs_with" else CO_OCCURRENCE_WEIGHT
         return GraphFact(
@@ -211,6 +279,13 @@ class GraphRetriever:
 
     @staticmethod
     def _chunk_scores(graph: nx.MultiDiGraph, seeds: list[str], facts: list[GraphFact]) -> dict[str, float]:
+        """!
+        @brief Score chunks by the weight of the facts they support, plus 0.3 for each seed entity they mention.
+        @param graph The knowledge graph.
+        @param seeds Linked entity node ids.
+        @param facts The kept facts.
+        @return Score per chunk id.
+        """
         scores: dict[str, float] = {}
         for fact in facts:
             for chunk_id in fact.chunk_ids:
@@ -222,7 +297,15 @@ class GraphRetriever:
 
 
 def _shortest_paths(graph: nx.Graph, a: str, b: str, cutoff: int, limit: int = 3) -> list[list[str]]:
-    """Up to ``limit`` equally short paths (e.g. both a lineage chain and a KPI-containment chain)."""
+    """!
+    @brief Up to ``limit`` equally short paths (e.g. both a lineage chain and a KPI-containment chain).
+    @param graph Graph (or view) to search.
+    @param a Start node.
+    @param b End node.
+    @param cutoff Maximum path length in hops.
+    @param limit Maximum number of paths.
+    @return The paths as node lists; empty when there is no path within the cutoff.
+    """
     try:
         paths = []
         for path in nx.all_shortest_paths(graph, a, b):
@@ -237,6 +320,11 @@ def _shortest_paths(graph: nx.Graph, a: str, b: str, cutoff: int, limit: int = 3
 
 
 def _dedupe_facts(facts: list[GraphFact]) -> list[GraphFact]:
+    """!
+    @brief Keep the highest-weight fact per (source, relation, target), merging path flags and path ids.
+    @param facts Facts that may contain duplicates.
+    @return One fact per triple.
+    """
     best: dict[tuple[str, str, str], GraphFact] = {}
     for fact in facts:
         key = (fact.source, fact.relation, fact.target)

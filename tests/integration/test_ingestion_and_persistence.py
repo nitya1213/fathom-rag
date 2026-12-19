@@ -1,4 +1,8 @@
-"""Document ingestion -> SQLite + Qdrant + graph, deletion, re-indexing and restart persistence."""
+"""!
+@file test_ingestion_and_persistence.py
+@brief Document ingestion -> SQLite + Qdrant + graph, deletion, re-indexing and restart persistence.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ DOC = b"# Expense Rules\n\n## Timing\n\nExpense claims are reimbursed every Frid
 
 
 def test_ingest_indexes_chunks_vectors_and_graph(container: AppContainer):
+    """! @brief Uploading a document stores metadata, chunks, vectors, graph nodes and the original file."""
     result = container.document_service.upload(DOC, "expenses.md", category="finance", tags=["expenses"])
     assert result.status == "indexed" and result.chunks >= 1
     doc = container.document_service.get_document(result.document_id, include_chunks=True)
@@ -27,6 +32,7 @@ def test_ingest_indexes_chunks_vectors_and_graph(container: AppContainer):
 
 
 def test_duplicate_upload_is_detected_and_force_reingests(container: AppContainer):
+    """! @brief Identical content is reported as a duplicate unless force=True."""
     first = container.document_service.upload(DOC, "expenses.md")
     duplicate = container.document_service.upload(DOC, "expenses.md")
     assert duplicate.status == "duplicate" and duplicate.document_id == first.document_id
@@ -36,6 +42,7 @@ def test_duplicate_upload_is_detected_and_force_reingests(container: AppContaine
 
 
 def test_new_version_with_same_name_replaces_old_one(container: AppContainer):
+    """! @brief A changed file with the same name replaces the previous version."""
     old = container.document_service.upload(DOC, "expenses.md")
     new = container.document_service.upload(DOC.replace(b"Friday", b"Thursday"), "expenses.md")
     assert new.replaced_document_ids == [old.document_id]
@@ -44,6 +51,7 @@ def test_new_version_with_same_name_replaces_old_one(container: AppContainer):
 
 
 def test_delete_removes_everything(container: AppContainer):
+    """! @brief Deleting a document removes its vectors, chunks and graph nodes; deleting again raises NotFoundError."""
     result = container.document_service.upload(DOC, "expenses.md")
     container.document_service.delete(result.document_id)
     assert container.vector_store.count() == 0
@@ -56,6 +64,7 @@ def test_delete_removes_everything(container: AppContainer):
 
 
 def test_invalid_files_are_rejected_without_side_effects(container: AppContainer):
+    """! @brief Unsupported and empty files are rejected and nothing is stored."""
     with pytest.raises(UnsupportedFileTypeError):
         container.document_service.upload(b"data", "sheet.xlsx")
     with pytest.raises(EmptyDocumentError):
@@ -64,6 +73,10 @@ def test_invalid_files_are_rejected_without_side_effects(container: AppContainer
 
 
 def test_ingest_all_sample_formats(loaded_container: AppContainer):
+    """!
+    @brief All sample formats (Markdown, TXT, PDF) are indexed with categories, and PDF chunks keep pages and
+           sections.
+    """
     docs = loaded_container.document_service.list_documents()
     assert {d["document_type"] for d in docs} == {"markdown", "txt", "pdf"}
     assert all(d["status"] == "indexed" for d in docs)
@@ -76,6 +89,9 @@ def test_ingest_all_sample_formats(loaded_container: AppContainer):
 
 
 def test_sample_auto_ingestion_only_runs_on_empty_knowledge_base(container: AppContainer):
+    """!
+    @brief Sample auto-ingestion loads all 29 documents once and does nothing when the knowledge base is not empty.
+    """
     expected = sum(1 for p in SAMPLE_DIR.rglob("*") if p.suffix in {".md", ".txt", ".pdf"})
     assert container.ingest_samples_if_empty() == expected
     assert container.documents.stats()["documents"] == expected == 29
@@ -85,6 +101,7 @@ def test_sample_auto_ingestion_only_runs_on_empty_knowledge_base(container: AppC
 
 
 def test_reindex_rechunk_keeps_counts_consistent(loaded_container: AppContainer):
+    """! @brief A full re-chunk re-index keeps vector and chunk counts consistent."""
     before = loaded_container.vector_store.count()
     report = loaded_container.document_service.reindex(recreate=True, rechunk=True)
     assert not report["failed"]
@@ -93,9 +110,11 @@ def test_reindex_rechunk_keeps_counts_consistent(loaded_container: AppContainer)
 
 
 def test_state_persists_across_restart(tmp_path):
+    """! @brief Documents, vectors, graph and chat history survive closing and reopening the container."""
     settings = make_settings(tmp_path, qdrant_in_memory=False)
 
     def build() -> AppContainer:
+        """! @brief Create a container on the shared on-disk settings."""
         return AppContainer(
             settings,
             embedding_provider=HashingEmbeddingProvider(384),
@@ -122,6 +141,7 @@ def test_state_persists_across_restart(tmp_path):
 
 
 def test_concurrent_identical_uploads_are_serialised(container, monkeypatch):
+    """! @brief Parallel identical uploads index once and report the rest as duplicates."""
     import time
     from concurrent.futures import ThreadPoolExecutor
 

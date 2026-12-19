@@ -1,4 +1,9 @@
-"""Retrieval inspector: compare strategies, reranking and knowledge-graph search."""
+"""!
+@file retrieval.py
+@brief Retrieval inspector: compare strategies, reranking and knowledge-graph search.
+@details Runs the same retrieval components as the chat pipeline and shows every intermediate score.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -10,6 +15,11 @@ from views.common import document_options
 
 
 def _result_frame(results: list[dict]) -> pd.DataFrame:
+    """!
+    @brief Flatten retrieval results into a table: rank, location, final score, per-stage scores and a text preview.
+    @param results Retrieved chunks from the API.
+    @return One row per chunk; the text is cut to 200 characters on one line.
+    """
     rows = []
     for r in results:
         row = {
@@ -26,6 +36,10 @@ def _result_frame(results: list[dict]) -> pd.DataFrame:
 
 
 def _search_tab(client: ApiClient) -> None:
+    """!
+    @brief Run the same query with each selected strategy and show results, evidence gate and timings side by side.
+    @param client API client.
+    """
     query = st.text_input("Query", placeholder="Type a question to compare retrieval strategies")
     strategies = st.multiselect(
         "Strategies", ["semantic", "keyword", "hybrid", "graph"], default=["semantic", "hybrid"]
@@ -68,6 +82,11 @@ def _search_tab(client: ApiClient) -> None:
 
 
 def _graph_tab(client: ApiClient) -> None:
+    """!
+    @brief Search the knowledge graph and show linked entities, paths, facts, supporting passages and the most
+    connected entities.
+    @param client API client.
+    """
     query = st.text_input(
         "Question or entity names", placeholder="Name two concepts, e.g. how one table or metric relates to another"
     )
@@ -110,6 +129,10 @@ def _graph_tab(client: ApiClient) -> None:
 
 
 def render(client: ApiClient) -> None:
+    """!
+    @brief Render the Retrieval inspector page with its two tabs (search strategies, knowledge graph).
+    @param client API client.
+    """
     st.title("Retrieval inspector")
     st.caption("Runs the same retrieval components used by the chat pipeline and shows every intermediate score.")
     search, graph = st.tabs(["Search strategies", "Knowledge graph"])

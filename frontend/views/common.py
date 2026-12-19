@@ -1,10 +1,15 @@
-"""Shared rendering helpers."""
+"""!
+@file common.py
+@brief Shared rendering helpers used by several pages.
+@author nitya
+"""
 
 from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
 
+## Retrieval route id -> label shown in the UI.
 ROUTE_LABELS = {
     "semantic": "Semantic search",
     "keyword": "Keyword (BM25)",
@@ -18,10 +23,21 @@ ROUTE_LABELS = {
 
 
 def document_options(documents: list[dict]) -> dict[str, str]:
+    """!
+    @brief Build select-box options for indexed documents.
+    @param documents Documents as returned by the API.
+    @return "name (short id)" label -> document id, for documents with status "indexed" only.
+    """
     return {f"{d['name']} ({d['document_id'][:12]})": d["document_id"] for d in documents if d["status"] == "indexed"}
 
 
 def render_chart(result: dict) -> None:
+    """!
+    @brief Draw the line or bar chart suggested by an analytics result.
+    @details Does nothing when the result has no chart or table, or when the chart's x / y columns
+    are missing from the table.
+    @param result Analytics result with optional "chart" (type, x, y) and "table" entries.
+    """
     chart, table = result.get("chart"), result.get("table") or []
     if not chart or not table:
         return
@@ -36,6 +52,11 @@ def render_chart(result: dict) -> None:
 
 
 def render_analytics_result(result: dict, key: str) -> None:
+    """!
+    @brief Show an analytics result: summary, calculation, filters, result table and chart.
+    @param result Analytics result from the API.
+    @param key Unique suffix for the table widget key, so several results can be shown on one page.
+    """
     st.markdown(f"**{result['summary']}**")
     st.caption(f"Calculation: {result['calculation']} - rows used: {result['rows_used']}")
     if result.get("filters"):
@@ -46,6 +67,10 @@ def render_analytics_result(result: dict, key: str) -> None:
 
 
 def render_contexts(contexts: list[dict]) -> None:
+    """!
+    @brief Show retrieved context chunks with citation marker, location (document, page, section) and scores.
+    @param contexts Context chunks as returned by the chat or retrieval API.
+    """
     for ctx in contexts:
         location = ctx["document_name"]
         if ctx.get("page_number"):

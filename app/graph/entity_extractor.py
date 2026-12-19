@@ -1,5 +1,7 @@
-"""Rule-based entity and relationship extraction.
-
+"""!
+@file entity_extractor.py
+@brief Rule-based entity and relationship extraction.
+@details
 Why rules instead of an LLM? Extraction runs at ingestion time over every chunk; a
 deterministic extractor is free, fast, reproducible and testable. It is tuned for
 definitional/technical prose ("X is calculated using Y", "the dashboard contains Z").
@@ -13,6 +15,7 @@ Pipeline per document:
    which entity, plus weak ``co_occurs_with`` edges for entities sharing a sentence.
 4. Normalisation: lower-casing, determiner removal, plural folding and acronym aliasing
    so "KPIs", "the KPI" and "Key Performance Indicator (KPI)" map to one node.
+@author nitya
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from dataclasses import dataclass, field
 from app.core.models import Chunk
 from app.core.text_utils import STOPWORDS, normalize_token, split_sentences
 
-# Longest phrases first so "is calculated using" wins over "uses".
+## (verb phrase, relation name) pairs, longest phrases first so "is calculated using" wins over "uses".
 RELATION_PATTERNS: list[tuple[str, str]] = sorted(
     [
         ("is calculated using", "calculated_using"),
@@ -310,6 +313,14 @@ _ROLE_WORDS = {
 
 @dataclass
 class Relation:
+    """!
+    @brief One extracted (source, relation, target) triple with its provenance.
+    @par Fields
+    - source: Entity key of the subject.
+    - target: Entity key of the object.
+    - sentence: The sentence it was found in (first 300 characters), kept as evidence.
+    """
+
     source: str
     relation: str
     target: str
@@ -320,6 +331,16 @@ class Relation:
 
 @dataclass
 class EntityInfo:
+    """!
+    @brief An extracted entity.
+    @par Fields
+    - key: Canonical (normalised) entity key, used as the graph node id.
+    - label: Display label: the most common surface form in the document.
+    - entity_type: One of rule, data_asset, metric, actor, concept.
+    - chunk_ids: Chunks that mention the entity.
+    - mentions: Number of sentence mentions found in pass 3.
+    """
+
     key: str
     label: str
     entity_type: str
@@ -329,6 +350,13 @@ class EntityInfo:
 
 @dataclass
 class ExtractionResult:
+    """!
+    @brief Everything extracted from one document.
+    @par Fields
+    - entities: Entities by key.
+    - aliases: Acronym key -> expansion key (e.g. "kpi" -> "key performance indicator").
+    """
+
     document_id: str
     entities: dict[str, EntityInfo] = field(default_factory=dict)
     relations: list[Relation] = field(default_factory=list)
@@ -336,13 +364,25 @@ class ExtractionResult:
 
 
 def strip_markup(text: str) -> str:
+    """!
+    @brief Remove list markers, heading hashes and bold/code markup from Markdown text.
+    @param text Markdown text.
+    @return Plain text.
+    """
     text = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", text, flags=re.MULTILINE)
     text = re.sub(r"^#{1,6}\s*", "", text, flags=re.MULTILINE)
     return _MD_MARKUP.sub("", text)
 
 
 def normalize_entity(text: str) -> str | None:
-    """Canonical key for an entity mention, or ``None`` if it is not a plausible entity."""
+    """!
+    @brief Canonical key for an entity mention, or ``None`` if it is not a plausible entity.
+    @details Lower-cases, strips punctuation, leading determiners/numbers, trailing stopwords and trailing
+    nouns like "table" or "team", and folds plurals. Rejects empty, over-long (more than 6 words), numeric
+    and generic terms.
+    @param text The surface form.
+    @return The key, or None.
+    """
     text = _MD_MARKUP.sub("", text)
     text = re.sub(r"[^\w\s-]", " ", text.lower())
     tokens = text.split()
@@ -363,6 +403,11 @@ def normalize_entity(text: str) -> str | None:
 
 
 def classify_entity(key: str) -> str:
+    """!
+    @brief Guess an entity type from its words.
+    @param key Entity key.
+    @return ``"rule"``, ``"data_asset"``, ``"metric"``, ``"actor"`` or ``"concept"`` (checked in that order).
+    """
     tokens = set(key.replace("-", " ").replace("_", " ").split())
     if _RULE_ID_RE.match(key.upper()) or tokens & _RULE_WORDS:
         return "rule"
@@ -376,17 +421,39 @@ def classify_entity(key: str) -> str:
 
 
 class EntityExtractor:
-    """Finds entities and typed relations in a document's chunks for the knowledge graph; entry point ``extract``."""
+    """!
+    @brief Finds entities and typed relations in a document's chunks for the knowledge graph.
+    @details Entry point is extract().
+    """
 
     def __init__(self, max_objects: int = 6) -> None:
+        """!
+        @brief Create the extractor.
+        @param max_objects Maximum number of objects taken from one relation's list ("contains A, B and C").
+        """
         self.max_objects = max_objects
 
     # ----------------------------------------------------------------- API
     def extract(self, document_id: str, chunks: list[Chunk]) -> ExtractionResult:
+        """!
+        @brief Run the three extraction passes over a document.
+        @details Pass 1 collects acronym aliases, pass 2 candidate entities and explicit relations, pass 3
+        mentions and co-occurrence edges (only for sentences with at most _MAX_COOCCURRING entities and pairs
+        without an explicit relation).
+        @param document_id The document id.
+        @param chunks The document's chunks.
+        @return Entities, relations and aliases of the document.
+        """
         result = ExtractionResult(document_id=document_id)
         labels: dict[str, Counter[str]] = {}
 
         def add_entity(surface: str, chunk_id: str | None = None) -> str | None:
+            """!
+            @brief Normalise a surface form, record it as a label and register the entity.
+            @param surface The text as it appears in the document.
+            @param chunk_id Chunk the mention came from, if any.
+            @return The (alias-resolved) entity key, or None if it is not a plausible entity.
+            """
             key = normalize_entity(surface)
             if key is None:
                 return None
@@ -446,6 +513,13 @@ class EntityExtractor:
     # ------------------------------------------------------------- helpers
     @staticmethod
     def _candidates(text: str) -> list[str]:
+        """!
+        @brief Candidate entity surface forms in a chunk.
+        @details Bold/backticked terms, acronym long forms, Title Case phrases, rule ids (``DQ-004``),
+        snake_case identifiers and acronyms.
+        @param text The chunk text (with Markdown).
+        @return The candidates (may contain duplicates and non-entities; normalize_entity filters them).
+        """
         candidates: list[str] = []
         for bold, code in _BOLD_RE.findall(text):
             candidates.append(re.sub(r"\s*\([^)]*\)", "", bold or code))  # "Customer Acquisition Cost (CAC)"
@@ -466,11 +540,15 @@ class EntityExtractor:
         return candidates
 
     def _relations_in_sentence(self, sentence: str, section_entity: str | None) -> list[tuple[str, str, str]]:
-        """Extract (subject, relation, object) triples.
-
-        Each relation's object span ends where the next relation phrase starts, and a missing
+        """!
+        @brief Extract (subject, relation, object) triples.
+        @details Each relation's object span ends where the next relation phrase starts, and a missing
         subject ("... reads from X and writes to Y") is inherited from the previous relation.
-        Relative pronouns ("..., which feeds Y") resolve to the previous object.
+        Relative pronouns ("..., which feeds Y") resolve to the previous object; other pronouns resolve to
+        the section entity.
+        @param sentence The sentence (markup removed).
+        @param section_entity Entity key of the chunk's section heading, if any.
+        @return The triples as surface forms.
         """
         triples: list[tuple[str, str, str]] = []
         matches = list(_RELATION_RE.finditer(sentence))
@@ -496,7 +574,11 @@ class EntityExtractor:
 
     @staticmethod
     def _subject(segment: str) -> str | None:
-        """Head noun phrase of the clause right before the relation phrase (``None`` if empty)."""
+        """!
+        @brief Head noun phrase of the clause right before the relation phrase (``None`` if empty).
+        @param segment Text between the previous relation phrase (or sentence start) and this one.
+        @return Up to the last 5 words of the head phrase, a lower-cased pronoun, or None.
+        """
         clause = _SUBJECT_SPLIT.split(segment)[-1].strip()
         head = _SUBJECT_CUT.split(clause, maxsplit=1)[0].strip()
         words = head.split()
@@ -512,6 +594,13 @@ class EntityExtractor:
         return " ".join(words)
 
     def _objects(self, span: str) -> list[str]:
+        """!
+        @brief Object noun phrases after a relation phrase, split on list separators ("A, B and C").
+        @details Stops at a new clause, a pronoun or a long trailing piece; each object is cut at prepositions
+        and limited to 5 words.
+        @param span Text from the end of the relation phrase to the next relation phrase.
+        @return Up to max_objects objects.
+        """
         span = re.split(r"[.;:()\[\]]", span, maxsplit=1)[0]
         objects: list[str] = []
         for index, piece in enumerate(_LIST_SPLIT.split(span)):
@@ -532,6 +621,12 @@ class EntityExtractor:
 
 
 def _clean_label(surface: str) -> str:
+    """!
+    @brief Display label from a surface form.
+    @details Removes markup, extra whitespace, edge punctuation and leading determiners.
+    @param surface The text as it appears in the document.
+    @return The label (falls back to the cleaned text if every word was a determiner).
+    """
     label = re.sub(r"\s+", " ", _MD_MARKUP.sub("", surface)).strip(" .,:;-")
     words = label.split()
     while words and words[0].lower() in _DETERMINERS:
@@ -540,14 +635,24 @@ def _clean_label(surface: str) -> str:
 
 
 class _EntityMatcher:
-    """Finds known entity keys inside text via normalised n-gram lookup (longest match first)."""
+    """! @brief Finds known entity keys inside text via normalised n-gram lookup (longest match first)."""
 
     def __init__(self, keys: set[str], aliases: dict[str, str]) -> None:
+        """!
+        @brief Create the matcher.
+        @param keys Entity keys and alias keys to look for.
+        @param aliases Alias key -> canonical key, applied to matches.
+        """
         self.keys = keys
         self.aliases = aliases
         self.max_len = max((len(k.split()) for k in keys), default=1)
 
     def find(self, text: str) -> set[str]:
+        """!
+        @brief Canonical keys of all known entities in a text (single stopwords are not matched).
+        @param text The sentence to scan.
+        @return The matched entity keys.
+        """
         tokens = [
             normalize_token(t) if "_" not in t and "-" not in t else t
             for t in re.sub(r"[^\w\s-]", " ", text.lower()).split()

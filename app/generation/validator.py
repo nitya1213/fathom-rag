@@ -1,5 +1,7 @@
-"""Post-generation answer validation.
-
+"""!
+@file validator.py
+@brief Post-generation answer validation.
+@details
 Checks (all deterministic):
 1. **Citation validity** - every ``[n]`` / ``[An]`` marker must reference a passage or
    dataset result that was actually provided. Invalid markers are removed and reported.
@@ -20,6 +22,7 @@ answer can still leave parts of the question unanswered.
 
 Limitations: lexical support cannot detect a claim that reuses source words with a
 different meaning, and penalises heavy paraphrasing. It is a guard-rail, not a proof.
+@author nitya
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ _TABLE_SEPARATOR = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\
 _HEADING = re.compile(r"^\s*(?:#{1,6}\s+.*|\*\*[^*]+\*\*:?\s*(?:\[[^\]]+\])?\s*:?)\s*$")
 _NOT_STATED = re.compile(r"\bnot (?:stated|covered|mentioned|specified)(?: in the (?:sources|passages))?\b", re.I)
 
+## User-facing explanation of the faithfulness score.
 FAITHFULNESS_EXPLANATION = (
     "Share of the answer's factual claims (sentences, list items and table cells) whose content words and "
     "numbers are found in the passages they cite. It is a lexical check: it catches invented facts and "
@@ -53,6 +57,17 @@ FAITHFULNESS_EXPLANATION = (
 
 @dataclass
 class SentenceCheck:
+    """!
+    @brief Support check result for one claim of the answer.
+    @par Fields
+    - sentence: The claim text.
+    - support: Share of the claim's content words found in its evidence (0..1).
+    - citations: Markers the claim was checked against (its own or its section heading's).
+    - unsupported_numbers: Numbers in the claim that do not appear in any evidence.
+    - inherited_citations: True when the citations come from the section heading, not the claim.
+    - section: Heading (or "<column> - <row>" for table cells) the claim sits under.
+    """
+
     sentence: str
     support: float
     supported: bool
@@ -62,6 +77,7 @@ class SentenceCheck:
     section: str | None = None
 
     def to_dict(self) -> dict:
+        """! @brief The check as a dict for the API (support rounded to 3 decimals)."""
         return {
             "claim": self.sentence,
             "section": self.section,
@@ -75,6 +91,15 @@ class SentenceCheck:
 
 @dataclass
 class ValidationReport:
+    """!
+    @brief Result of validating one answer.
+    @par Fields
+    - verdict: supported | partially_supported | unsupported | refused | no_answer.
+    - faithfulness: Share of checked claims that are supported; None when not computed.
+    - rejected: True when the answer must be replaced by the rejection message.
+    - not_calculated_reason: Why faithfulness was not computed, when it is None.
+    """
+
     verdict: str  # supported | partially_supported | unsupported | refused | no_answer
     faithfulness: float | None  # None when not computed (refusal, no checkable claims)
     has_citations: bool
@@ -89,9 +114,11 @@ class ValidationReport:
 
     @property
     def uncited_claims(self) -> list[str]:
+        """! @brief Checked claims that have no citation."""
         return [c.sentence for c in self.claims if not c.citations]
 
     def to_dict(self) -> dict:
+        """! @brief The report as a dict for the API, including per-claim checks and the faithfulness basis."""
         supported = sum(c.supported for c in self.claims)
         return {
             "verdict": self.verdict,
@@ -119,15 +146,23 @@ class ValidationReport:
 def refusal_report(
     reason: str = "Not calculated: the answer is a refusal, so there are no claims to check.",
 ) -> ValidationReport:
+    """!
+    @brief Report for a refusal answer (faithfulness not calculated).
+    @param reason Text stored as ``not_calculated_reason``.
+    @return A report with verdict ``"refused"``.
+    """
     return ValidationReport("refused", None, False, [], [], [], [], False, not_calculated_reason=reason)
 
 
 def split_claims(answer: str) -> list[tuple[str, list[str], str | None]]:
-    """Claims of an answer with the citations and text of the section heading above them.
-
-    Returns ``(claim_text, heading_citations, heading)`` triples. Table header and separator
+    """!
+    @brief Claims of an answer with the citations and text of the section heading above them.
+    @details Table header and separator
     rows, headings and "not stated" cells are skipped. Each table cell is one claim whose
     heading is "<column> - <row>", so a comparison cell is attributed to the item it describes.
+    A bare citation following a sentence ("Sentence. [2]") is attached to that sentence.
+    @param answer The answer text.
+    @return ``(claim_text, heading_citations, heading)`` triples.
     """
     claims: list[tuple[str, list[str], str | None]] = []
     section_citations: list[str] = []
@@ -167,6 +202,11 @@ def split_claims(answer: str) -> list[tuple[str, list[str], str | None]]:
 
 
 def parse_citations(text: str) -> list[str]:
+    """!
+    @brief All citation markers in a text, in order of first appearance, without duplicates.
+    @param text Text containing markers such as ``[1]``, ``[2, 3]`` or ``[A1]``.
+    @return The markers, e.g. ``["1", "2", "A1"]``.
+    """
     markers: list[str] = []
     for group in _CITATION_RE.findall(text):
         for marker in re.split(r"\s*[,;]\s*", group):
@@ -176,21 +216,45 @@ def parse_citations(text: str) -> list[str]:
 
 
 def is_refusal(text: str) -> bool:
+    """!
+    @brief Whether the text says the information is missing ("does not contain sufficient information", ...).
+    @param text The sentence or answer to check.
+    @return True if a refusal phrase is found.
+    """
     return bool(_REFUSAL_PATTERNS.search(text))
 
 
 class AnswerValidator:
-    """Checks a drafted answer against its sources: ``sanitize`` drops invalid citations, ``validate`` scores each claim."""
+    """!
+    @brief Checks a drafted answer against its sources.
+    @details sanitize() drops invalid citations, validate() scores each claim.
+    """
 
     def __init__(self, sentence_support_threshold: float = 0.5, reject_below: float = 0.34) -> None:
+        """!
+        @brief Create the validator.
+        @param sentence_support_threshold Minimum share of a claim's content words found in its evidence.
+        @param reject_below Faithfulness below which the answer is rejected as unsupported.
+        """
         self.sentence_support_threshold = sentence_support_threshold
         self.reject_below = reject_below
 
     def sanitize(self, answer: str, n_contexts: int, n_analytics: int = 0) -> tuple[str, list[str]]:
-        """Remove citation markers that do not point at provided evidence."""
+        """!
+        @brief Remove citation markers that do not point at provided evidence.
+        @param answer The raw answer text.
+        @param n_contexts Number of passages provided ([1]..[n]).
+        @param n_analytics Number of analytics results provided ([A1]..[An]).
+        @return ``(cleaned answer, invalid markers)``.
+        """
         invalid: list[str] = []
 
         def _fix(match: re.Match) -> str:
+            """!
+            @brief Rewrite one citation group, keeping only valid markers and recording the rest.
+            @param match Regex match of a citation group.
+            @return The rewritten group, or an empty string when no marker is valid.
+            """
             kept = []
             for marker in re.split(r"\s*[,;]\s*", match.group(1)):
                 if _marker_valid(marker, n_contexts, n_analytics):
@@ -208,6 +272,17 @@ class AnswerValidator:
         analytics_texts: list[str] | None = None,
         invalid_citations: list[str] | None = None,
     ) -> ValidationReport:
+        """!
+        @brief Score every claim of the answer against its cited evidence.
+        @details A claim is supported when enough of its content words are in the cited passages and all of its
+        numbers appear in the evidence. Verdict: supported (faithfulness >= 0.8), partially_supported
+        (>= reject_below) or unsupported (rejected). Short answers that start with a refusal get a refusal report.
+        @param answer The sanitised answer.
+        @param contexts Retrieved passages in prompt order.
+        @param analytics_texts Text of each analytics result ([A1], [A2], ...).
+        @param invalid_citations Markers already removed by sanitize(), carried into the report.
+        @return The validation report.
+        """
         analytics_texts = analytics_texts or []
         invalid = list(invalid_citations or [])
         if not answer.strip():
@@ -279,12 +354,24 @@ class AnswerValidator:
 
 
 def _marker_valid(marker: str, n_contexts: int, n_analytics: int) -> bool:
+    """!
+    @brief Whether a marker points at provided evidence.
+    @param marker ``"n"`` for a passage or ``"An"`` for an analytics result.
+    @param n_contexts Number of passages.
+    @param n_analytics Number of analytics results.
+    @return True if the number is in range.
+    """
     if marker.startswith("A"):
         return marker[1:].isdigit() and 1 <= int(marker[1:]) <= n_analytics
     return marker.isdigit() and 1 <= int(marker) <= n_contexts
 
 
 def rejection_message(report: ValidationReport) -> str:
+    """!
+    @brief Message shown instead of an answer the validator rejected.
+    @param report The validation report (for the supported-claims count).
+    @return The insufficient-evidence message plus why the draft was withheld.
+    """
     supported = sum(c.supported for c in report.claims)
     return (
         f"{INSUFFICIENT_EVIDENCE_MESSAGE} A draft answer was generated but could not be verified against the "

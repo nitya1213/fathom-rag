@@ -1,3 +1,7 @@
+## @file smoke_test.py
+#  @brief End-to-end smoke test against a running API.
+#  @details The module docstring below is the --help text, so it stays a plain docstring.
+#  @author nitya
 """End-to-end smoke test against a running API.
 
 Exercises every feature area once (health, V1/V2 chat, refusal, streaming, analytics,
@@ -19,22 +23,40 @@ import uuid
 
 import httpx
 
+## Chat session id used by all smoke-test questions (history is deleted at the end).
 SESSION = f"smoke-{uuid.uuid4().hex[:8]}"
 
 
 def check(name: str, condition: bool, detail: str = "") -> None:
+    """!
+    @brief Print one check result and stop the script with exit code 1 if it failed.
+    @param name Check name.
+    @param condition True if the check passed.
+    @param detail Optional detail printed after the name.
+    """
     print(f"[{'ok' if condition else 'FAIL':>4}] {name}" + (f" - {detail}" if detail else ""))
     if not condition:
         raise SystemExit(1)
 
 
 def ask(api: httpx.Client, question: str, mode: str) -> dict:
+    """!
+    @brief Ask a question through POST /chat in the smoke-test session.
+    @param api HTTP client bound to the API.
+    @param question The question.
+    @param mode Pipeline, "v1" or "v2".
+    @return The chat response.
+    """
     response = api.post("/chat", json={"question": question, "mode": mode, "session_id": SESSION})
     response.raise_for_status()
     return response.json()
 
 
 def main() -> int:
+    """!
+    @brief Run all checks against the API given by --url.
+    @return Exit code 0 (failures exit early through check()).
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     args = parser.parse_args()

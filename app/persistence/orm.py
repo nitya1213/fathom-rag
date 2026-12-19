@@ -1,4 +1,8 @@
-"""Relational schema (SQLite by default)."""
+"""!
+@file orm.py
+@brief Relational schema (SQLite by default).
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -9,14 +13,31 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def utcnow() -> datetime:
+    """!
+    @brief Column default for timestamps.
+    @return The current time as a timezone-aware UTC datetime.
+    """
     return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
+    """! @brief Declarative base of all ORM tables."""
+
     pass
 
 
 class DocumentRow(Base):
+    """!
+    @brief One uploaded document and its indexing state ("documents" table).
+    @par Fields
+    - source_file: File name of the stored copy under the upload folder.
+    - content_hash: SHA-256 of the file bytes, used for duplicate detection.
+    - status: Value of DocumentStatus (processing, indexed, failed).
+    - error: Last ingestion error message, if the document failed.
+    - page_count: Page count for PDFs, None for page-less formats.
+    - entity_count: Number of knowledge graph entities linked to the document.
+    """
+
     __tablename__ = "documents"
 
     document_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -41,6 +62,12 @@ class DocumentRow(Base):
 
 
 class ChunkRow(Base):
+    """!
+    @brief One text chunk of a document ("chunks" table); deleted together with its document.
+    @par Fields
+    - section: Heading path the chunk came from, or None.
+    """
+
     __tablename__ = "chunks"
 
     chunk_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -56,6 +83,13 @@ class ChunkRow(Base):
 
 
 class ChatMessageRow(Base):
+    """!
+    @brief One chat turn message ("chat_messages" table).
+    @par Fields
+    - role: "user" or "assistant".
+    - payload: Extra data stored with the message (e.g. the full assistant response).
+    """
+
     __tablename__ = "chat_messages"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -67,6 +101,13 @@ class ChatMessageRow(Base):
 
 
 class EvaluationRunRow(Base):
+    """!
+    @brief One stored evaluation run ("evaluation_runs" table).
+    @par Fields
+    - config: Settings the run was executed with.
+    - results: Metrics and per-question results.
+    """
+
     __tablename__ = "evaluation_runs"
 
     run_id: Mapped[str] = mapped_column(String(64), primary_key=True)

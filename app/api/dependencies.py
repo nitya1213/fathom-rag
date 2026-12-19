@@ -1,7 +1,10 @@
-"""Composition root: builds every component once from settings and exposes it to FastAPI.
-
+"""!
+@file dependencies.py
+@brief Composition root: builds every component once from settings and exposes it to FastAPI.
+@details
 Tests construct an ``AppContainer`` with overrides (hashing embeddings, in-memory Qdrant,
 mock LLM) instead of patching globals.
+@author nitya
 """
 
 from __future__ import annotations
@@ -37,10 +40,17 @@ from app.services.document_service import DocumentService
 from app.services.retrieval_service import RetrievalService
 
 logger = get_logger(__name__)
-_UNSET = object()
+_UNSET = object()  # sentinel: "not overridden", so an explicit None can still mean "disabled"
 
 
 class AppContainer:
+    """!
+    @brief Holds every application component, wired together once from Settings.
+    @details Build order: persistence, embeddings + vector store, retrievers + reranker, knowledge
+    graph, retrieval service + evidence gate, generation, ingestion, analytics, router, agent tools,
+    orchestrator, chat service, evaluation runner.
+    """
+
     def __init__(
         self,
         settings: Settings,
@@ -49,6 +59,13 @@ class AppContainer:
         llm: LLMProvider | None | object = _UNSET,
         reranker: Reranker | None | object = _UNSET,
     ) -> None:
+        """!
+        @brief Build all components and create the data directories and database schema.
+        @param settings Application settings.
+        @param embedding_provider Embedding provider override; None builds one from settings.
+        @param llm LLM override; None disables the LLM (extractive mode), unset builds one from settings.
+        @param reranker Reranker override; None disables reranking, unset builds the cross-encoder if enabled.
+        """
         self.settings = settings
         settings.ensure_directories()
 
@@ -149,13 +166,17 @@ class AppContainer:
         )
 
     def warmup(self) -> None:
-        """Load models eagerly so the first user request is not slow."""
+        """! @brief Load models eagerly so the first user request is not slow."""
         self.embeddings.embed_query("warmup")
         if self.reranker is not None and self.reranker.available:
             logger.info("Reranker ready", extra={"data": {"model": self.reranker.name}})
 
     def ingest_samples_if_empty(self) -> int:
-        """Index the bundled sample documents when the knowledge base is empty; returns files indexed."""
+        """!
+        @brief Index the bundled sample documents when the knowledge base is empty.
+        @details Files that fail are logged and skipped.
+        @return Number of files indexed (0 if the knowledge base already had documents).
+        """
         if self.documents.stats()["documents"] > 0:
             return 0
         folder = self.settings.resolve(self.settings.sample_documents_dir)
@@ -170,6 +191,11 @@ class AppContainer:
         return indexed
 
     def health(self) -> dict:
+        """!
+        @brief Collect the status of every component for the health endpoint.
+        @return Dict with vector store, database, embedding, reranker, LLM, knowledge graph and
+        analytics dataset status.
+        """
         return {
             "vector_store": self.vector_store.health(),
             "database": self.documents.stats(),
@@ -190,9 +216,15 @@ class AppContainer:
         }
 
     def close(self) -> None:
+        """! @brief Release the vector store and database connections."""
         self.vector_store.close()
         self.db.engine.dispose()
 
 
 def get_container(request: Request) -> AppContainer:
+    """!
+    @brief FastAPI dependency returning the container created in the lifespan hook.
+    @param request Current request.
+    @return The AppContainer stored on app.state.
+    """
     return request.app.state.container

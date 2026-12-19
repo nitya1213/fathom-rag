@@ -1,3 +1,7 @@
+## @file ingest_documents.py
+#  @brief Ingest documents from a folder (default: the sample documents) into the knowledge base.
+#  @details The module docstring below is the --help text, so it stays a plain docstring.
+#  @author nitya
 """Ingest documents from a folder (defaults to the synthetic sample documents).
 
 Uses the same IngestionPipeline as the API. Note: in embedded Qdrant mode only one process
@@ -29,6 +33,10 @@ from app.services.document_service import DocumentService  # noqa: E402
 
 
 def main() -> int:
+    """!
+    @brief Parse the arguments, optionally prune removed files, ingest every file and print a corpus summary.
+    @return Exit code: 0 on success, 1 if no files were found or any file failed.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--path", type=Path, default=None, help="File or folder to ingest")
     parser.add_argument("--category", default=None, help="Category for all files (default: sub-folder name)")

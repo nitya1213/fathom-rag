@@ -1,10 +1,13 @@
-"""Evaluation dataset model, evidence matching and offline chunking.
-
+"""!
+@file dataset.py
+@brief Evaluation dataset model, evidence matching and offline chunking.
+@details
 Questions reference documents by stable IDs from the dataset's ``documents`` manifest (for
 example ``TECH-04`` -> ``technology/rest_api_design_standards.md``). Evidence items are verbatim
 excerpts; a chunk is relevant to a question when it belongs to a relevant document and contains
 one of that document's evidence excerpts. Matching ignores whitespace, case and Markdown
 emphasis, so the same excerpt matches Markdown, plain-text and PDF-extracted text.
+@author nitya
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from app.ingestion.cleaner import clean_pages
 from app.ingestion.parser import DocumentParser
 from app.ingestion.pipeline import make_chunk_id, make_document_id
 
+## Expected number of questions per category in the dataset.
 CATEGORY_COUNTS = {
     "factual": 15,
     "conceptual": 10,
@@ -32,18 +36,35 @@ CATEGORY_COUNTS = {
     "multi_hop": 5,
     "unanswerable": 5,
 }
+## Categories whose questions need evidence from more than one document.
 MULTI_SOURCE_CATEGORIES = {"multi_document", "multi_hop"}
+## Allowed difficulty values.
 DIFFICULTIES = {"easy", "medium", "hard"}
 
 
 @dataclass
 class Evidence:
+    """!
+    @brief A verbatim excerpt that supports a question's answer.
+    @par Fields
+    - doc_id: Manifest id of the document containing the excerpt (e.g. ``TECH-04``).
+    """
+
     doc_id: str
     text: str
 
 
 @dataclass
 class EvalQuestion:
+    """!
+    @brief One evaluation question with its expected answer and relevance judgements.
+    @par Fields
+    - relevant_document_ids: Manifest ids of the documents relevant to the question.
+    - answer_keywords: Key facts (phrases/numbers) the answer must contain.
+    - relevant_chunk_ids: Chunk ids filled in by evidence matching after chunking.
+    - analytics_id: Id of the matching analytics question, for dataset (pandas) questions.
+    """
+
     id: str
     question: str
     expected_answer: str
@@ -62,15 +83,26 @@ class EvalQuestion:
 
     @property
     def is_analytics(self) -> bool:
+        """! @brief Whether the question is answered from the structured dataset."""
         return self.analytics_id is not None
 
     @property
     def evidence_documents(self) -> set[str]:
+        """! @brief Manifest ids of the documents that hold the evidence excerpts."""
         return {e.doc_id for e in self.evidence}
 
 
 @dataclass
 class EvalDataset:
+    """!
+    @brief The loaded evaluation dataset.
+    @par Fields
+    - documents: Manifest: document id -> metadata (``file`` path relative to the documents folder, ...).
+    - analytics: Analytics questions by id, with their expected values.
+    - analytics_tolerance: Relative tolerance for comparing computed analytics values.
+    - raw: The dataset JSON as loaded.
+    """
+
     path: Path
     documents: dict[str, dict]
     questions: list[EvalQuestion]
@@ -79,10 +111,22 @@ class EvalDataset:
     raw: dict = field(default_factory=dict)
 
     def file_name(self, doc_id: str) -> str:
+        """!
+        @brief File name of a manifest document.
+        @param doc_id Manifest id.
+        @return The file name without directories.
+        """
         return Path(self.documents[doc_id]["file"]).name
 
 
 def load_eval_dataset(path: Path, root: Path | None = None) -> EvalDataset:
+    """!
+    @brief Load the dataset JSON and, if referenced, the analytics questions file.
+    @param path Path of the evaluation dataset JSON.
+    @param root Directory the ``analytics_questions`` path is relative to; defaults to ``path.parents[2]``.
+    @return The dataset.
+    @throws ValidationError If the dataset file does not exist.
+    """
     if not path.exists():
         raise ValidationError(f"Evaluation dataset not found: {path}")
     raw = json.loads(path.read_text(encoding="utf-8"))
@@ -106,12 +150,18 @@ _WS = re.compile(r"\s+")
 
 
 def plain(text: str) -> str:
-    """Normalised text for evidence matching: no Markdown emphasis, collapsed whitespace, lower case."""
+    """!
+    @brief Normalised text for evidence matching: no Markdown emphasis, collapsed whitespace, lower case.
+    @param text The text.
+    @return The normalised text.
+    """
     return _WS.sub(" ", text.replace("**", "").replace("`", "")).strip().lower()
 
 
 @dataclass
 class OfflineChunk:
+    """! @brief A chunk produced offline, with the same id the ingestion pipeline would give it."""
+
     chunk_id: str
     document_id: str
     index: int
@@ -122,6 +172,14 @@ class OfflineChunk:
 
 @dataclass
 class OfflineDocument:
+    """!
+    @brief A manifest document parsed and chunked offline.
+    @par Fields
+    - doc_id: Manifest id (e.g. ``TECH-04``).
+    - document_id: Content-hash document id, as assigned by the ingestion pipeline.
+    - text: Full cleaned text of the document.
+    """
+
     doc_id: str
     path: Path
     document_id: str
@@ -137,7 +195,16 @@ def chunk_documents(
     extensions: Iterable[str],
     max_bytes: int,
 ) -> dict[str, OfflineDocument]:
-    """Parse and chunk every manifest document exactly as the ingestion pipeline does (no indexing)."""
+    """!
+    @brief Parse and chunk every manifest document exactly as the ingestion pipeline does (no indexing).
+    @param dataset The evaluation dataset (its manifest lists the documents).
+    @param documents_dir Folder the manifest file paths are relative to.
+    @param chunk_size Chunk size, as in the settings.
+    @param chunk_overlap Chunk overlap, as in the settings.
+    @param extensions Allowed file extensions.
+    @param max_bytes Maximum file size.
+    @return Offline documents by manifest id (missing files are skipped).
+    """
     parser = DocumentParser(tuple(extensions), max_bytes)
     chunker = TextChunker(chunk_size, chunk_overlap)
     out: dict[str, OfflineDocument] = {}

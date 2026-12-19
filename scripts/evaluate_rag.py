@@ -1,3 +1,7 @@
+## @file evaluate_rag.py
+#  @brief Run the RAG evaluation suite and write JSON + Markdown reports.
+#  @details The module docstring below is the --help text, so it stays a plain docstring.
+#  @author nitya
 """Run the RAG evaluation suite and write JSON + Markdown reports.
 
 Results are written to data/evaluation_results/ (latest.json, latest_report.md and a
@@ -25,6 +29,10 @@ from app.evaluation.evaluation_runner import render_markdown_report  # noqa: E40
 
 
 def main() -> int:
+    """!
+    @brief Parse the arguments, run the evaluation and print the Markdown report.
+    @return Exit code 0.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--retrieval-only", action="store_true")

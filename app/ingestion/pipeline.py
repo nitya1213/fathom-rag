@@ -1,5 +1,7 @@
-"""End-to-end ingestion pipeline (shared by the API and the CLI scripts).
-
+"""!
+@file pipeline.py
+@brief End-to-end ingestion pipeline (shared by the API and the CLI scripts).
+@details
 validate -> extract -> clean -> chunk -> persist chunks (SQLite) -> embed -> index (Qdrant)
 -> extract entities/relations -> update knowledge graph -> mark document indexed.
 
@@ -10,6 +12,7 @@ Safety properties:
 * Uploading a new version of a file with the same name indexes the new version first and
   only then removes the old one (no window with the document missing).
 * On failure the document is marked ``failed`` and its partial vectors/graph data removed.
+@author nitya
 """
 
 from __future__ import annotations
@@ -44,6 +47,15 @@ CHUNK_NAMESPACE = uuid.UUID("6f1c2a52-6d1e-4b8e-9d0a-6c1f3b2f8a11")
 
 @dataclass
 class IngestionResult:
+    """!
+    @brief Outcome of ingesting one file, returned to the API and the CLI.
+    @par Fields
+    - status: "indexed", "duplicate" or "failed".
+    - entities: Number of graph entities linked to the document.
+    - pages: Page count for PDFs, None for page-less formats.
+    - replaced_document_ids: Ids of older documents with the same file name that were removed.
+    """
+
     document_id: str
     name: str
     status: str  # indexed | duplicate | failed
@@ -55,23 +67,47 @@ class IngestionResult:
     duration_ms: float = 0.0
 
     def to_dict(self) -> dict:
+        """!
+        @brief Plain dict copy of the result.
+        @return All fields as a dict.
+        """
         return self.__dict__.copy()
 
 
 def make_document_id(content_hash: str) -> str:
+    """!
+    @brief Document id derived from the content hash, so identical files get the same id.
+    @param content_hash SHA-256 hex digest of the file bytes.
+    @return "doc_" followed by the first 16 hex characters of the hash.
+    """
     return f"doc_{content_hash[:16]}"
 
 
 def make_chunk_id(document_id: str, index: int) -> str:
-    """Deterministic UUID (Qdrant point IDs must be UUIDs or integers)."""
+    """!
+    @brief Deterministic UUID (Qdrant point IDs must be UUIDs or integers).
+    @param document_id Owning document id.
+    @param index Position of the chunk in the document.
+    @return UUIDv5 string derived from the document id and chunk index.
+    """
     return str(uuid.uuid5(CHUNK_NAMESPACE, f"{document_id}:{index}"))
 
 
 def _serialized(method):
-    """Run one write operation at a time: API routes execute in a threadpool."""
+    """!
+    @brief Decorator: run one write operation at a time, because API routes execute in a threadpool.
+    @param method IngestionPipeline method to guard with the instance's _write_lock.
+    @return The wrapped method.
+    """
 
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
+        """!
+        @brief Call the wrapped method while holding the write lock.
+        @param args Positional arguments passed through.
+        @param kwargs Keyword arguments passed through.
+        @return Whatever the wrapped method returns.
+        """
         with self._write_lock:
             return method(self, *args, **kwargs)
 
@@ -79,6 +115,11 @@ def _serialized(method):
 
 
 class IngestionPipeline:
+    """!
+    @brief Ingests, deletes and re-indexes documents across SQLite, Qdrant and the knowledge graph.
+    @details All public write methods are serialised with a re-entrant lock.
+    """
+
     def __init__(
         self,
         settings: Settings,
@@ -88,6 +129,15 @@ class IngestionPipeline:
         graph: NetworkXGraphStore,
         extractor: EntityExtractor | None = None,
     ) -> None:
+        """!
+        @brief Wire the pipeline to its stores.
+        @param settings Application settings (allowed extensions, size limit, chunking, upload path).
+        @param repository Document and chunk repository (SQLite).
+        @param embeddings Embedding service used for chunk vectors.
+        @param vector_store Qdrant vector store.
+        @param graph Knowledge graph store.
+        @param extractor Entity/relation extractor; a default EntityExtractor when None.
+        """
         self.settings = settings
         self.repo = repository
         self.embeddings = embeddings
@@ -109,6 +159,18 @@ class IngestionPipeline:
         category: str | None = None,
         tags: list[str] | None = None,
     ) -> list[Chunk]:
+        """!
+        @brief Clean and chunk a parsed document into Chunk models (no state is written).
+        @param parsed Loader output.
+        @param document_id Id of the document the chunks belong to.
+        @param name Display name of the document.
+        @param source_file File name of the stored copy under the upload folder.
+        @param uploaded_at Upload timestamp copied onto every chunk.
+        @param category Optional category label.
+        @param tags Optional tags.
+        @return Chunks with deterministic ids, in document order.
+        @throws EmptyDocumentError If no chunk could be produced (e.g. a scanned PDF without OCR).
+        """
         pages = clean_pages(parsed.pages, parsed.document_type)
         drafts = self.chunker.chunk(pages, parsed.document_type)
         if not drafts:
@@ -144,6 +206,19 @@ class IngestionPipeline:
         tags: list[str] | None = None,
         force: bool = False,
     ) -> IngestionResult:
+        """!
+        @brief Ingest one file end to end.
+        @details Identical content that is already indexed is skipped (status "duplicate") unless
+        force is set. Older documents with the same file name are deleted after the new one is indexed.
+        @param content Raw file bytes.
+        @param filename Original file name (any directory part is dropped).
+        @param category Optional category label.
+        @param tags Optional tags.
+        @param force Re-ingest even if identical content is already indexed.
+        @return The ingestion result.
+        @throws ValidationError If the file is rejected or has no extractable text.
+        @throws Exception Any indexing error is re-raised after the document is marked failed.
+        """
         started = time.perf_counter()
         name = Path(filename).name
         parsed = self.parser.parse(name, content)
@@ -223,6 +298,12 @@ class IngestionPipeline:
         )
 
     def _index(self, document_id: str, chunks: list[Chunk]) -> int:
+        """!
+        @brief Store chunks, embed and upsert them, rebuild the document's graph data, mark it indexed.
+        @param document_id Document to index.
+        @param chunks All chunks of the document.
+        @return Number of graph entities linked to the document.
+        """
         self.repo.replace_chunks(document_id, chunks)
         vectors = self.embeddings.embed_documents([c.searchable_text for c in chunks])
         self.store.delete_document(document_id)
@@ -242,6 +323,11 @@ class IngestionPipeline:
         return entities
 
     def _cleanup_failed(self, document_id: str, exc: Exception) -> None:
+        """!
+        @brief Remove partial vectors/graph data of a failed ingestion and mark the document failed.
+        @param document_id Document whose indexing failed.
+        @param exc The error; its message (max 2000 chars) is stored on the document.
+        """
         message = exc.message if isinstance(exc, AppError) else f"{type(exc).__name__}: {exc}"
         logger.error("Ingestion failed", extra={"data": {"document_id": document_id, "error": message}})
         for step in (
@@ -258,6 +344,11 @@ class IngestionPipeline:
     # ------------------------------------------------------- maintenance
     @_serialized
     def delete(self, document_id: str) -> None:
+        """!
+        @brief Delete a document from Qdrant, the graph, SQLite and the upload folder.
+        @param document_id Document to delete.
+        @throws NotFoundError If the document does not exist.
+        """
         row = self.repo.get(document_id)
         if row is None:
             raise NotFoundError(f"Document '{document_id}' not found.")
@@ -272,7 +363,16 @@ class IngestionPipeline:
 
     @_serialized
     def reindex(self, document_ids: list[str] | None = None, *, recreate: bool = False, rechunk: bool = False) -> dict:
-        """Re-embed (and optionally re-chunk) documents; ``recreate`` rebuilds the collection from scratch."""
+        """!
+        @brief Re-embed (and optionally re-chunk) documents; ``recreate`` rebuilds the collection from scratch.
+        @details Documents still in "processing" are skipped. Documents without stored chunks are always
+        re-chunked from the stored file. A failure marks that document failed and the loop continues.
+        @param document_ids Documents to re-index; None or empty means all documents.
+        @param recreate Drop and recreate the vector collection and clear the graph first (re-indexes all).
+        @param rechunk Re-parse and re-chunk the stored files instead of reusing stored chunks.
+        @return Dict with "reindexed" ids, "failed" entries, "recreated_collection" and "duration_ms".
+        @throws NotFoundError If any of document_ids is unknown.
+        """
         started = time.perf_counter()
         rows = [r for r in self.repo.list_documents() if r.status != DocumentStatus.PROCESSING.value]
         if recreate:

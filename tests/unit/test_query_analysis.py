@@ -1,4 +1,8 @@
-"""Deterministic query analysis: answer type, expected structure and the parts that need evidence."""
+"""!
+@file test_query_analysis.py
+@brief Unit tests for deterministic query analysis: answer type, expected structure and the parts that need evidence.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ from app.core.config import PROJECT_ROOT
     ],
 )
 def test_comparison_subjects(question: str, subjects: list[str] | None):
+    """! @brief Comparison questions are detected with their subjects, a table structure and default dimensions."""
     analysis = analyze_question(question)
     assert analysis.answer_type == "comparison"
     assert analysis.structure == "table"
@@ -34,6 +39,7 @@ def test_comparison_subjects(question: str, subjects: list[str] | None):
 
 
 def test_comparison_dimensions_from_question():
+    """! @brief Dimensions named in the question ("in terms of ...") replace the defaults."""
     analysis = analyze_question("Compare monoliths and microservices in terms of deployment and scaling.")
     assert analysis.subjects == ["monoliths", "microservices"]
     assert analysis.dimensions_from_question
@@ -41,6 +47,7 @@ def test_comparison_dimensions_from_question():
 
 
 def test_comparison_with_follow_up_part():
+    """! @brief A follow-up sentence after a comparison becomes an extra aspect."""
     analysis = analyze_question(
         "Compare monoliths and microservices. Which architecture is the recommended starting point?"
     )
@@ -50,12 +57,14 @@ def test_comparison_with_follow_up_part():
 
 
 def test_enumeration_of_three_items():
+    """! @brief A comparison of three listed items yields three subjects."""
     analysis = analyze_question("Compare last-touch, first-touch and position-based attribution.")
     assert analysis.answer_type == "comparison"
     assert len(analysis.subjects) == 3
 
 
 def test_summary_retrieves_broader_context():
+    """! @brief Summary questions use a sections structure and broad retrieval."""
     analysis = analyze_question("Summarise the stages of a retrieval augmented generation pipeline.")
     assert analysis.answer_type == "summarization"
     assert analysis.structure == "sections"
@@ -63,12 +72,14 @@ def test_summary_retrieves_broader_context():
 
 
 def test_summary_with_topics_is_multi_aspect():
+    """! @brief A summary over several topics gets one aspect per topic."""
     analysis = analyze_question("Summarise the API rate limiting and versioning rules.")
     assert analysis.answer_type == "summarization"
     assert [a.label for a in analysis.aspects] == ["API rate limiting", "versioning rules"]
 
 
 def test_multi_part_question_keeps_premise_for_retrieval():
+    """! @brief Each part of a multi-part question is queried together with the shared premise."""
     question = (
         "A customer-facing API is returning 503 errors to all customers. Which incident severity applies, "
         "how quickly is a response required, and how much downtime per month does a 99.9% availability SLA allow?"
@@ -81,17 +92,20 @@ def test_multi_part_question_keeps_premise_for_retrieval():
 
 
 def test_follow_on_part_with_pronoun_gets_context():
+    """! @brief A follow-on part that uses a pronoun is queried with the earlier part's subject."""
     analysis = analyze_question("When does a circuit breaker open, and when does it test whether it has recovered?")
     assert analysis.multi_aspect
     assert "circuit" in analysis.aspects[1].query.lower()
 
 
 def test_instead_of_inside_a_question_is_not_a_comparison():
+    """! @brief "instead of" alone does not make a comparison."""
     analysis = analyze_question("What does a pipeline do instead of publishing incorrect figures?")
     assert analysis.answer_type != "comparison"
 
 
 def test_explicit_choice_is_a_comparison():
+    """! @brief An "A or B" choice question is a two-subject comparison."""
     analysis = analyze_question("Should I use a relational database or a document database?")
     assert analysis.answer_type == "comparison"
     assert len(analysis.subjects) == 2
@@ -107,6 +121,7 @@ def test_explicit_choice_is_a_comparison():
     ],
 )
 def test_simple_questions_are_single_part(question: str):
+    """! @brief Simple factual questions stay single-part with a direct or bullet structure."""
     analysis = analyze_question(question)
     assert analysis.answer_type != "comparison"
     assert not analysis.multi_aspect
@@ -114,6 +129,7 @@ def test_simple_questions_are_single_part(question: str):
 
 
 def test_aspect_matching_subject_vs_part():
+    """! @brief Parts accept word-form variants of their terms; subjects must match their own name."""
     analysis = analyze_question("Summarise the API rate limiting and versioning rules.")
     versioning = analysis.aspects[1]
     assert versioning.kind != "subject"
@@ -125,6 +141,7 @@ def test_aspect_matching_subject_vs_part():
 
 
 def test_every_dataset_comparison_and_summary_is_recognised():
+    """! @brief Every comparison and summarization question in the evaluation dataset is classified correctly."""
     data = json.loads(
         (PROJECT_ROOT / "data" / "evaluation_dataset" / "eval_questions.json").read_text(encoding="utf-8")
     )
@@ -139,6 +156,7 @@ def test_every_dataset_comparison_and_summary_is_recognised():
 
 
 def test_short_follow_on_part_is_about_the_previous_part():
+    """! @brief A short follow-on part ("for each") borrows context terms from the previous part."""
     analysis = analyze_question("Summarise the data quality severity levels and the action taken for each.")
     action = analysis.aspects[1]
     assert action.context_terms  # "each" refers to the severity levels

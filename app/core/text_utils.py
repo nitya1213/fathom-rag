@@ -1,9 +1,16 @@
-"""Lightweight, dependency-free text utilities shared by several components."""
+"""!
+@file text_utils.py
+@brief Lightweight, dependency-free text utilities shared by several components.
+@details Tokenising, a tiny plural stemmer, stopword removal, sentence splitting, number
+extraction and query-term coverage.
+@author nitya
+"""
 
 from __future__ import annotations
 
 import re
 
+## English stopwords plus question filler ("tell", "explain", "document", ...) ignored when matching terms.
 STOPWORDS: frozenset[str] = frozenset(
     """
     a about above after again against all am an and any are as at be because been before being below
@@ -27,12 +34,20 @@ _NUMBER_RE = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?%?")
 
 
 def tokenize(text: str) -> list[str]:
-    """Lower-case word tokens (keeps identifiers like ``dq-004`` intact)."""
+    """!
+    @brief Lower-case word tokens (keeps identifiers like ``dq-004`` intact).
+    @param text Input text.
+    @return Tokens in order of appearance.
+    """
     return _TOKEN_RE.findall(text.lower())
 
 
 def normalize_token(token: str) -> str:
-    """Very small plural stemmer so 'documents' matches 'document'."""
+    """!
+    @brief Very small plural stemmer so 'documents' matches 'document'.
+    @param token A lower-case token.
+    @return The singular form ("ies" -> "y", "-sses/-xes/-ches/..." -> drop "es", "-s" -> drop "s").
+    """
     if len(token) > 4 and token.endswith("ies"):
         return token[:-3] + "y"
     if len(token) > 4 and token.endswith(("sses", "tuses", "xes", "ches", "shes")):
@@ -43,12 +58,22 @@ def normalize_token(token: str) -> str:
 
 
 def content_terms(text: str) -> list[str]:
-    """Normalised tokens with stopwords removed."""
+    """!
+    @brief Normalised tokens with stopwords removed.
+    @param text Input text.
+    @return Singularised tokens longer than one character that are not stopwords.
+    """
     return [normalize_token(tok) for tok in tokenize(text) if tok not in STOPWORDS and len(tok) > 1]
 
 
 def split_sentences(text: str) -> list[str]:
-    """Split text into sentences/bullets. Heuristic, but good enough for validation and extraction."""
+    """!
+    @brief Split text into sentences/bullets. Heuristic, but good enough for validation and extraction.
+    @details Splits on sentence ends, blank lines and list items, then re-attaches bare list
+    markers ("1.") to the item that follows them.
+    @param text Input text.
+    @return Non-empty, stripped sentences.
+    """
     parts = [part.strip() for part in _SENTENCE_RE.split(text) if part and part.strip()]
     merged: list[str] = []
     for part in parts:
@@ -60,7 +85,11 @@ def split_sentences(text: str) -> list[str]:
 
 
 def extract_numbers(text: str) -> set[str]:
-    """Numbers mentioned in text, normalised (commas removed, trailing .0 stripped)."""
+    """!
+    @brief Numbers mentioned in text, normalised (commas removed, trailing .0 stripped).
+    @param text Input text.
+    @return Set of number strings without "%" signs.
+    """
     numbers: set[str] = set()
     for match in _NUMBER_RE.findall(text):
         value = match.replace(",", "").rstrip("%")
@@ -72,7 +101,12 @@ def extract_numbers(text: str) -> set[str]:
 
 
 def term_coverage(query: str, text: str) -> float:
-    """Fraction of the query's content terms that appear in ``text``."""
+    """!
+    @brief Fraction of the query's content terms that appear in ``text``.
+    @param query The query.
+    @param text Candidate passage.
+    @return Coverage in [0, 1]; 0.0 when the query has no content terms.
+    """
     query_terms = set(content_terms(query))
     if not query_terms:
         return 0.0

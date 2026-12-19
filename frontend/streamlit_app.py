@@ -1,6 +1,10 @@
-"""Streamlit UI for Fathom.
-
-Run: ``streamlit run frontend/streamlit_app.py`` (backend must be running; set API_BASE_URL if not localhost:8000).
+"""!
+@file streamlit_app.py
+@brief Streamlit UI for Fathom: sidebar navigation, backend health and page dispatch.
+@details
+Run: ``streamlit run frontend/streamlit_app.py`` (backend must be running; set API_BASE_URL if not
+localhost:8000).
+@author nitya
 """
 
 from __future__ import annotations
@@ -11,6 +15,7 @@ from views import analytics, chat, documents, evaluation, retrieval
 
 st.set_page_config(page_title="Fathom", page_icon=":material/hub:", layout="wide")
 
+## Sidebar page name -> render function of that page.
 PAGES = {
     "Chat": chat.render,
     "Documents": documents.render,
@@ -21,6 +26,10 @@ PAGES = {
 
 
 def _client() -> ApiClient:
+    """!
+    @brief Return the API client for the current session, rebuilding it when the base URL changes.
+    @return The cached ApiClient for the URL in the "Connection" box.
+    """
     url = st.session_state.get("api_url", DEFAULT_API_URL)
     if st.session_state.get("_client_url") != url:
         st.session_state["_client"] = ApiClient(url)
@@ -29,6 +38,10 @@ def _client() -> ApiClient:
 
 
 def _sidebar_health(client: ApiClient) -> None:
+    """!
+    @brief Show backend status and component details (counts, models, graph size) in the sidebar.
+    @param client API client used to call /health.
+    """
     try:
         health = client.health()
     except ApiError as exc:
@@ -49,6 +62,9 @@ def _sidebar_health(client: ApiClient) -> None:
 
 
 def main() -> None:
+    """!
+    @brief Build the sidebar (navigation, connection settings, health) and render the selected page.
+    """
     st.sidebar.title("Fathom")
     page = st.sidebar.radio("Page", list(PAGES), label_visibility="collapsed")
     with st.sidebar.expander("Connection"):
@@ -58,4 +74,5 @@ def main() -> None:
     PAGES[page](client)
 
 
+# Streamlit executes this file top to bottom on every rerun, so main() is called at module level.
 main()

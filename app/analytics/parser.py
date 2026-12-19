@@ -1,9 +1,13 @@
-"""Deterministic natural-language -> :class:`AnalyticsQuery` parser driven by the dataset schema.
+"""!
+@file parser.py
+@brief Deterministic natural-language -> AnalyticsQuery parser driven by the dataset schema.
+@details
 
 The vocabulary (measures, dimensions, dimension values and their synonyms) comes from the dataset
 schema and the data itself, so a new dataset works without code changes. The parser only produces
 whitelisted operations; a question it cannot map fails loudly (``AnalyticsError``) instead of
 producing a fabricated number.
+@author nitya
 """
 
 from __future__ import annotations
@@ -61,7 +65,11 @@ _RATE_BEFORE = re.compile(r"\d[\d,.]*%?\s+(?:[a-z]+\s+)?$")  # "50 per month", "
 
 
 def _grain_group(q: str) -> re.Match[str] | None:
-    """A time grouping ("by month", "per week"), ignoring rates that follow a number."""
+    """!
+    @brief A time grouping ("by month", "per week"), ignoring rates that follow a number.
+    @param q Lower-case question.
+    @return The first grouping match (group 1: prefix word, group 2: grain), or None.
+    """
     for match in _GRAIN_GROUP.finditer(q):
         if match.group(1) in {"per", "every"} and _RATE_BEFORE.search(q[: match.start()]):
             continue
@@ -85,6 +93,12 @@ _ORDINAL = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "
 
 @dataclass
 class Mention:
+    """!
+    @brief A schema term found in the question, with its character span.
+    @par Fields
+    - value: The dimension value as written in the data (only for kind "value").
+    """
+
     kind: str  # "measure" | "dimension" | "value"
     name: str  # measure or dimension name
     start: int
@@ -94,7 +108,15 @@ class Mention:
 
 @dataclass
 class DataSignals:
-    """Evidence that a question is about the structured dataset rather than the documents."""
+    """!
+    @brief Evidence that a question is about the structured dataset rather than the documents.
+    @par Fields
+    - measure: First measure mentioned.
+    - count_target: Dimension being counted, or "rows".
+    - anchors: Data-specific cues: dimension values, "by <dimension>", time groupings, in-range periods, "top N".
+    - dataset_reference: Phrase referring to the dataset ("in the data", the dataset name, ...).
+    - describe: The question asks what the dataset contains.
+    """
 
     measure: str | None = None
     count_target: str | None = None
@@ -104,17 +126,24 @@ class DataSignals:
 
     @property
     def strong_cue(self) -> str | None:
+        """! @brief The most convincing data cue: the first anchor, else the dataset reference."""
         return self.anchors[0] if self.anchors else self.dataset_reference
 
     @property
     def is_analytics(self) -> bool:
+        """!
+        @brief True for a dataset description request, or a measure/count plus an anchor or dataset reference.
+        """
         if self.describe and self.dataset_reference:
             return True
         return bool((self.measure or self.count_target) and (self.anchors or self.dataset_reference))
 
 
 class AnalyticsQueryParser:
-    """Turns an English question into an ``AnalyticsQuery`` using the dataset vocabulary; ``parse`` refuses rather than guesses."""
+    """!
+    @brief Turns an English question into an ``AnalyticsQuery`` using the dataset vocabulary.
+    @details ``parse`` refuses rather than guesses.
+    """
 
     def __init__(
         self,
@@ -122,6 +151,13 @@ class AnalyticsQueryParser:
         dimension_values: dict[str, list[str]] | None = None,
         date_range: tuple[date, date] | None = None,
     ) -> None:
+        """!
+        @brief Compile the vocabulary: measure, dimension and dimension value terms.
+        @details Numeric or single-character dimension values are skipped (too ambiguous).
+        @param schema Dataset schema; None means no dataset is loaded (parse() then fails).
+        @param dimension_values Distinct values per dimension, matched as filters.
+        @param date_range (first, last) date of the data; its last year is the default year.
+        """
         self.schema = schema
         self.date_range = date_range
         self.default_year = date_range[1].year if date_range else date.today().year
@@ -139,12 +175,24 @@ class AnalyticsQueryParser:
         self._dataset_name = re.compile(rf"\b{re.escape(schema.name.lower())}\b") if schema and schema.name else None
 
     def _add_terms(self, terms: list[str], kind: str, name: str, value: str | None = None) -> None:
+        """!
+        @brief Register whole-word patterns for a field's terms.
+        @param terms Lower-case phrases.
+        @param kind "measure", "dimension" or "value".
+        @param name Measure or dimension name.
+        @param value Dimension value (kind "value" only).
+        """
         for term in terms:
             pattern = re.compile(rf"(?<![\w-]){re.escape(term)}(?![\w-])")
             self._terms.append((pattern, kind, name, value))
 
     # ------------------------------------------------------------ matching
     def _mentions(self, q: str) -> list[Mention]:
+        """!
+        @brief Find non-overlapping schema terms in the question.
+        @param q Lower-case question.
+        @return Mentions ordered by position.
+        """
         found: list[Mention] = []
         for pattern, kind, name, value in self._terms:
             for match in pattern.finditer(q):
@@ -159,19 +207,34 @@ class AnalyticsQueryParser:
 
     @staticmethod
     def _residual(q: str, mentions: list[Mention]) -> str:
-        """The question with matched field names blanked out, for detecting operation words."""
+        """!
+        @brief The question with matched field names blanked out, for detecting operation words.
+        @param q Lower-case question.
+        @param mentions Matched terms.
+        @return The question with each mention replaced by spaces (same length).
+        """
         chars = list(q)
         for m in mentions:
             chars[m.start : m.end] = " " * (m.end - m.start)
         return "".join(chars)
 
     def _in_range(self, period: Period) -> bool:
+        """!
+        @brief True when a period overlaps the data's date range.
+        @param period Period named in the question.
+        @return Whether the period overlaps; False when the range is unknown.
+        """
         if not self.date_range:
             return False
         return period.start <= self.date_range[1] and period.end >= self.date_range[0]
 
     # ------------------------------------------------------------ detection
     def data_signals(self, question: str) -> DataSignals:
+        """!
+        @brief Collect the cues that a question targets the dataset.
+        @param question The user's question.
+        @return The data signals.
+        """
         q = question.lower()
         mentions = self._mentions(q)
         signals = DataSignals()
@@ -198,9 +261,20 @@ class AnalyticsQueryParser:
         return signals
 
     def looks_like_analytics(self, question: str) -> bool:
+        """!
+        @brief True when the question should go to the analytics engine.
+        @param question The user's question.
+        @return DataSignals.is_analytics for the question.
+        """
         return self.data_signals(question).is_analytics
 
     def _count_target(self, q: str, mentions: list[Mention]) -> str | None:
+        """!
+        @brief What a "how many" question counts.
+        @param q Lower-case question.
+        @param mentions Matched terms.
+        @return "rows", the counted dimension, or None when the question counts nothing.
+        """
         if _ROWS.search(q):
             return "rows"
         for m in mentions:
@@ -210,6 +284,14 @@ class AnalyticsQueryParser:
 
     # ------------------------------------------------------------- parsing
     def parse(self, question: str) -> AnalyticsQuery:
+        """!
+        @brief Parse a question into a validated AnalyticsQuery.
+        @details Decides in order: describe -> count_distinct -> share -> compare_periods (two periods)
+        -> aggregate per period ("average revenue per week") -> trend -> rank -> aggregate.
+        @param question The user's question.
+        @return The structured query.
+        @throws AnalyticsError If no dataset is loaded or no measure can be identified.
+        """
         if self.schema is None:
             raise AnalyticsError("No structured dataset is loaded.")
         q = question.lower().strip()
@@ -327,10 +409,23 @@ class AnalyticsQueryParser:
 
     # ------------------------------------------------------------- periods
     def _periods(self, q: str) -> list[Period]:
+        """!
+        @brief Time periods named in the question: quarters, halves, months, an ISO date range, years.
+        @details A missing year defaults to the data's last year; "may" without a year is ignored;
+        years inside an already matched span are skipped; duplicate labels are dropped.
+        @param q Lower-case question.
+        @return Periods in order of appearance.
+        """
         found: list[tuple[int, Period]] = []
         taken: list[tuple[int, int]] = []
 
         def add(start: int, end: int, period: Period) -> None:
+            """!
+            @brief Record a period and mark its span as taken.
+            @param start Start offset of the match.
+            @param end End offset of the match.
+            @param period The period.
+            """
             taken.append((start, end))
             if all(p.label != period.label for _, p in found):
                 found.append((start, period))
@@ -384,6 +479,11 @@ class AnalyticsQueryParser:
 
 
 def _valid_iso(text: str) -> bool:
+    """!
+    @brief True when text is a valid ISO date (e.g. rejects 2024-02-30).
+    @param text "YYYY-MM-DD" string.
+    @return Whether it parses.
+    """
     try:
         date.fromisoformat(text)
     except ValueError:

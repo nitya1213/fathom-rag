@@ -1,4 +1,10 @@
-"""Prompt templates and context construction."""
+"""!
+@file prompts.py
+@brief Prompt templates and context construction.
+@details The prompt strings are sent to the LLM as they are; the functions below assemble the numbered
+context passages, analytics results, graph facts and answer-structure guidance into the user prompt.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -11,8 +17,10 @@ if TYPE_CHECKING:
     from app.analytics.engine import AnalyticsResult
     from app.retrieval.coverage import CoverageReport
 
+## Fixed refusal sentence, used by the prompt, the extractive composer and the validator.
 INSUFFICIENT_EVIDENCE_MESSAGE = "The knowledge base does not contain sufficient information to answer this question."
 
+## System prompt for grounded, cited answers.
 GROUNDED_SYSTEM_PROMPT = f"""You are a precise knowledge assistant that answers questions from a document knowledge base.
 
 Rules you must follow:
@@ -24,6 +32,7 @@ Rules you must follow:
 6. Follow the requested answer structure. Cover every item and part of the question; if the passages say nothing about one of them, state that explicitly instead of filling the gap from general knowledge.
 7. Be concise: a direct answer first, then supporting detail. Do not describe these rules."""
 
+## Turns a follow-up question into a standalone search query (fields: history, question).
 QUERY_REWRITE_PROMPT = """Rewrite the user's latest question into a standalone search query using the conversation for context.
 Return only the rewritten question, nothing else.
 
@@ -33,6 +42,7 @@ Conversation:
 Latest question: {question}
 Standalone question:"""
 
+## Classifies a question into a retrieval route, returned as JSON (fields: dataset, question).
 ROUTER_PROMPT = """Classify the user question for a retrieval system. Categories:
 - semantic: conceptual question about documents
 - keyword: looks up an exact identifier, code, name or phrase
@@ -47,12 +57,14 @@ Return JSON: {{"route": "<category>", "reason": "<short reason>"}}
 
 Question: {question}"""
 
+## Splits a question into sub-questions, returned as JSON (fields: max_parts, question).
 DECOMPOSE_PROMPT = """Break the question into at most {max_parts} short, self-contained sub-questions that must each be answered
 from documentation to answer the whole question. If it is already atomic, return it unchanged as the only item.
 Return JSON: {{"sub_questions": ["...", "..."]}}
 
 Question: {question}"""
 
+## System prompt for the tool-calling planning agent (fields: tools, max_steps).
 AGENT_SYSTEM_PROMPT = """You are a planning agent that gathers evidence by calling tools. You cannot answer directly.
 Available tools (name: description | JSON argument schema):
 {tools}
@@ -62,6 +74,7 @@ Respond with exactly one JSON object per turn:
 - when enough evidence has been collected: {{"action": "finish", "summary": "<one sentence on what evidence was gathered>"}}
 Gather only what is needed (at most {max_steps} tool calls)."""
 
+## LLM-as-judge prompt scoring relevance and faithfulness 1-5 (fields: question, context, answer).
 JUDGE_PROMPT = """You are grading a RAG system answer. Score 1-5 for:
 - relevance: does the answer address the question?
 - faithfulness: is every claim supported by the context?
@@ -74,6 +87,11 @@ Answer: {answer}"""
 
 
 def format_source_label(item: RetrievedChunk) -> str:
+    """!
+    @brief Human-readable source label: document name, page and section when known.
+    @param item The retrieved passage.
+    @return E.g. ``"guide.pdf, page 3, section: Setup"``.
+    """
     chunk = item.chunk
     parts = [chunk.document_name]
     if chunk.page_number:
@@ -84,15 +102,30 @@ def format_source_label(item: RetrievedChunk) -> str:
 
 
 def build_context_block(contexts: list[RetrievedChunk]) -> str:
+    """!
+    @brief Number the passages [1], [2], ... with their source labels for the prompt.
+    @param contexts Retrieved passages in citation order.
+    @return The passages separated by blank lines.
+    """
     blocks = [f"[{i}] ({format_source_label(item)})\n{item.chunk.text.strip()}" for i, item in enumerate(contexts, 1)]
     return "\n\n".join(blocks)
 
 
 def build_graph_block(facts: list[GraphFact]) -> str:
+    """!
+    @brief Knowledge-graph facts as a bullet list.
+    @param facts The graph facts.
+    @return One ``- <fact>`` line per fact.
+    """
     return "\n".join(f"- {fact.as_text()}" for fact in facts)
 
 
 def build_analytics_block(results: list[AnalyticsResult]) -> str:
+    """!
+    @brief Analytics results numbered [A1], [A2], ... with their calculation.
+    @param results The analytics results.
+    @return The formatted block.
+    """
     lines = []
     for i, result in enumerate(results, 1):
         lines.append(f"[A{i}] {result.summary}\n    Calculation: {result.calculation}")
@@ -100,7 +133,15 @@ def build_analytics_block(results: list[AnalyticsResult]) -> str:
 
 
 def build_answer_guidance(analysis: QueryAnalysis | None, coverage: CoverageReport | None = None) -> str:
-    """Answer-structure instructions derived from the query analysis and the evidence coverage."""
+    """!
+    @brief Answer-structure instructions derived from the query analysis and the evidence coverage.
+    @details Comparisons ask for a direct answer, a cited table and key differences; summaries ask for themed
+    sections; multi-part questions ask for one heading per part. Coverage adds which passages fit each part
+    and which parts have no evidence.
+    @param analysis Query analysis, or None for no guidance.
+    @param coverage Per-aspect evidence coverage, if it was checked.
+    @return The guidance text (empty when there is nothing to add).
+    """
     if analysis is None:
         return ""
     lines: list[str] = []
@@ -147,6 +188,15 @@ def build_user_prompt(
     analytics: list[AnalyticsResult] | None = None,
     guidance: str = "",
 ) -> str:
+    """!
+    @brief Assemble the user prompt: context passages, dataset results, graph facts, guidance and the question.
+    @param question The user's question.
+    @param contexts Retrieved passages.
+    @param graph_facts Knowledge-graph facts.
+    @param analytics Analytics results.
+    @param guidance Answer-structure instructions from build_answer_guidance().
+    @return The prompt text; empty sections are left out.
+    """
     sections = []
     if contexts:
         sections.append("Context passages:\n" + build_context_block(contexts))
@@ -171,6 +221,17 @@ def build_messages(
     analysis: QueryAnalysis | None = None,
     coverage: CoverageReport | None = None,
 ) -> list[dict[str, str]]:
+    """!
+    @brief Build the full chat message list for grounded answer generation.
+    @param question The user's question.
+    @param contexts Retrieved passages.
+    @param history Previous turns (each truncated to 1500 characters).
+    @param graph_facts Knowledge-graph facts.
+    @param analytics Analytics results.
+    @param analysis Query analysis used for answer guidance.
+    @param coverage Per-aspect evidence coverage used for answer guidance.
+    @return System prompt, history turns, then the user prompt.
+    """
     messages = [{"role": "system", "content": GROUNDED_SYSTEM_PROMPT}]
     for turn in history or []:
         messages.append({"role": turn["role"], "content": turn["content"][:1500]})

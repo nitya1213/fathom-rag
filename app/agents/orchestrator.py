@@ -1,6 +1,8 @@
-"""Controlled agent orchestration.
-
-Two planners produce the same output (an :class:`AgentRun` with evidence + a tool trace):
+"""!
+@file orchestrator.py
+@brief Controlled agent orchestration.
+@details
+Two planners produce the same output (an AgentRun with evidence + a tool trace):
 
 * **Deterministic planner** (default) - a fixed tool plan per route. Predictable,
   zero LLM cost, easy to test.
@@ -10,6 +12,7 @@ Two planners produce the same output (an :class:`AgentRun` with evidence + a too
 
 The agent only *gathers evidence*. The final answer is always produced by the grounded
 answer generator and checked by the validator.
+@author nitya
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ logger = get_logger(__name__)
 
 @dataclass
 class EvidenceStep:
-    """Evidence gathered for one (sub-)question."""
+    """! @brief Evidence gathered for one (sub-)question."""
 
     question: str
     results: list[RetrievedChunk] = field(default_factory=list)
@@ -41,6 +44,15 @@ class EvidenceStep:
 
 @dataclass
 class AgentRun:
+    """!
+    @brief Everything one agent run gathered: evidence per step, graph facts, analytics results and a tool trace.
+    @par Fields
+    - planner: "deterministic" or "llm".
+    - trace: One entry per tool call (see ToolResult.trace()).
+    - sub_questions: Sub-questions the run searched separately (empty for single-part questions).
+    - errors: Failed tool calls and planner errors, as "tool: message" strings.
+    """
+
     planner: str
     steps: list[EvidenceStep] = field(default_factory=list)
     graph_facts: list[GraphFact] = field(default_factory=list)
@@ -52,6 +64,13 @@ class AgentRun:
     graph_paths: list[list[str]] = field(default_factory=list)
 
     def absorb(self, result: ToolResult, question: str | None = None) -> None:
+        """!
+        @brief Merge one tool result into the run.
+        @details Always records the trace entry. Failed calls only add an error; document search
+        results become an EvidenceStep; graph and analytics outputs are appended to their lists.
+        @param result The tool result.
+        @param question Sub-question the call answered; defaults to the call's "query" argument.
+        """
         self.trace.append(result.trace())
         if not result.ok:
             self.errors.append(f"{result.tool}: {result.summary}")
@@ -67,7 +86,7 @@ class AgentRun:
 
 
 class AgentOrchestrator:
-    """Runs the tool plan for a routed question and returns the evidence plus a trace; entry point ``run``."""
+    """! @brief Runs the tool plan for a routed question and returns the evidence plus a trace; entry point ``run``."""
 
     def __init__(
         self,
@@ -76,6 +95,13 @@ class AgentOrchestrator:
         max_steps: int = 4,
         is_analytics: Callable[[str], bool] = lambda _: False,
     ) -> None:
+        """!
+        @brief Create the orchestrator.
+        @param tools Registry of callable tools.
+        @param llm Optional LLM, used by the LLM planner and for question decomposition.
+        @param max_steps Maximum number of tool calls per run.
+        @param is_analytics Predicate telling whether a (sub-)question is a dataset calculation.
+        """
         self.tools = tools
         self.llm = llm
         self.max_steps = max_steps
@@ -89,6 +115,17 @@ class AgentOrchestrator:
         use_llm_planner: bool = False,
         analysis: QueryAnalysis | None = None,
     ) -> AgentRun:
+        """!
+        @brief Gather evidence for a routed question.
+        @details Tries the LLM planner when requested and available; falls back to the deterministic
+        plan if it fails or gathers no evidence.
+        @param question The user's question.
+        @param decision Router decision (route and reason).
+        @param context Shared tool settings (filters, reranker, top_k, candidate_k).
+        @param use_llm_planner Try the LLM planner first.
+        @param analysis Optional pre-computed query analysis, reused for multi-document splitting.
+        @return The agent run with evidence and trace.
+        """
         if use_llm_planner and self.llm is not None:
             try:
                 run = self._llm_plan(question, decision, context)
@@ -103,6 +140,18 @@ class AgentOrchestrator:
     def _deterministic_plan(
         self, question: str, decision: RouteDecision, ctx: ToolContext, analysis: QueryAnalysis | None = None
     ) -> AgentRun:
+        """!
+        @brief Fixed tool plan per route.
+        @details analytics -> run_analytics; analytics+documents -> analytics on the numerical part and
+        document search on the rest; graph -> graph search + graph-strategy document search;
+        multi-document -> whole-question search, one search per sub-question, then compare_passages on
+        the top passages; semantic/keyword/hybrid -> one document search with that strategy.
+        @param question The user's question.
+        @param decision Router decision.
+        @param ctx Shared tool settings.
+        @param analysis Optional query analysis; its sub-questions are reused when multi-aspect.
+        @return The agent run (planner "deterministic").
+        """
         run = AgentRun(planner="deterministic")
         route = decision.route
         calls: list[tuple[str, dict, str | None]] = []
@@ -150,6 +199,16 @@ class AgentOrchestrator:
 
     # ---------------------------------------------------------------- LLM
     def _llm_plan(self, question: str, decision: RouteDecision, ctx: ToolContext) -> AgentRun:
+        """!
+        @brief Bounded JSON tool-calling loop driven by the LLM.
+        @details At most max_steps iterations; stops on "finish", after two planner failures (errors
+        or unknown actions), or on a repeated identical call (loop guard). Each tool observation is fed
+        back as a user message.
+        @param question The user's question.
+        @param decision Router decision, passed to the LLM as a hint.
+        @param ctx Shared tool settings.
+        @return The agent run (planner "llm"); may contain no evidence.
+        """
         run = AgentRun(planner="llm")
         messages = [
             {

@@ -1,4 +1,7 @@
-"""Query analysis: which answer structure does a question expect, and which parts must it cover?
+"""!
+@file query_analysis.py
+@brief Query analysis: which answer structure does a question expect, and which parts must it cover?
+@details
 
 The analysis is deterministic and domain-independent: it reads only the *grammar* of the
 question (comparison phrases, enumerations, clauses, premises, summary verbs), never a
@@ -9,6 +12,7 @@ topic list. Its output drives
 * the answer structure - a table for comparisons, sections for summaries and multi-part
   questions,
 * answer completeness - the share of aspects the final answer addresses with citations.
+@author nitya
 """
 
 from __future__ import annotations
@@ -20,9 +24,12 @@ from typing import Literal
 
 from app.core.text_utils import STOPWORDS, content_terms, normalize_token, tokenize
 
+## Kind of answer the question expects.
 AnswerType = Literal["comparison", "summarization", "multi_part", "relationship", "explanation", "factual"]
+## Layout of the answer: comparison table, sections, bullet list or a direct sentence.
 Structure = Literal["table", "sections", "bullets", "direct"]
 
+## Comparison table rows used when the question names no dimensions of its own.
 DEFAULT_COMPARISON_DIMENSIONS = [
     "What it is / how it works",
     "Strengths",
@@ -110,29 +117,53 @@ _SUBJECT_STOP = frozenset({"the", "a", "an", "of", "and", "or", "for", "to", "in
 
 
 def refers_back(text: str) -> bool:
-    """True when a question part points at something named in an earlier part ("that body")."""
+    """!
+    @brief True when a question part points at something named in an earlier part ("that body").
+    @param text A question part.
+    @return Whether the part contains a back-referencing pronoun or determiner.
+    """
     return bool(_PRONOUN_REF.search(text))
 
 
 def _term_present(term: str, text_terms: set[str]) -> bool:
+    """!
+    @brief Loose term match: exact, or same 5-letter prefix for words of 5+ letters ("version"/"versioning").
+    @param term Normalised aspect term.
+    @param text_terms Normalised terms of a passage.
+    @return Whether the term (or a word-form variant) is present.
+    """
     if term in text_terms:
         return True
     return len(term) >= 5 and any(t[:5] == term[:5] and len(t) >= 5 for t in text_terms)
 
 
 def term_set(text: str) -> set[str]:
-    """Normalised tokens of ``text`` without stop-word removal, for matching aspect terms."""
+    """!
+    @brief Normalised tokens of ``text`` without stop-word removal, for matching aspect terms.
+    @param text Input text.
+    @return Set of singularised tokens.
+    """
     return {normalize_token(t) for t in tokenize(text)}
 
 
 def subject_terms(subject: str) -> list[str]:
-    """Terms of a compared item; generic words ("list", "use") are kept because they name the item."""
+    """!
+    @brief Terms of a compared item; generic words ("list", "use") are kept because they name the item.
+    @param subject A compared item, e.g. "HNSW indexes".
+    @return Singularised tokens without articles/prepositions and single letters.
+    """
     return [normalize_token(t) for t in tokenize(subject) if t not in _SUBJECT_STOP and len(t) > 1]
 
 
 @dataclass
 class Aspect:
-    """One part of the question that the evidence and the answer must cover."""
+    """!
+    @brief One part of the question that the evidence and the answer must cover.
+    @par Fields
+    - label: Short text shown to the user.
+    - query: Search query used to retrieve evidence for this aspect.
+    - kind: "subject" (a compared item), "part" (a clause of the question) or "question" (the whole question).
+    """
 
     label: str
     query: str
@@ -142,11 +173,15 @@ class Aspect:
     context_terms: list[str] = field(default_factory=list)
 
     def matches(self, text_terms: set[str], own_only: bool = False) -> bool:
-        """True when ``text_terms`` mention this aspect.
-
-        A compared item must appear by name (at least half of its distinctive terms). A question
+        """!
+        @brief True when ``text_terms`` mention this aspect.
+        @details A compared item must appear by name (at least half of its distinctive terms). A question
         part only needs one of its terms, allowing word-form variants ("version" / "versioning"),
         because its wording ("how quickly is a response required") rarely matches the source.
+        An aspect without terms always matches.
+        @param text_terms Normalised terms of a passage or answer sentence.
+        @param own_only Ignore context_terms borrowed from the referenced part.
+        @return Whether the text covers this aspect.
         """
         if not self.terms:
             return True
@@ -157,11 +192,25 @@ class Aspect:
         return any(_term_present(term, text_terms) for term in terms)
 
     def to_dict(self) -> dict:
+        """!
+        @brief Serialise the aspect for the API.
+        @return Dict with label, query, kind and terms.
+        """
         return {"label": self.label, "query": self.query, "kind": self.kind, "terms": self.terms}
 
 
 @dataclass
 class QueryAnalysis:
+    """!
+    @brief Result of analysing a question: answer type, structure and the aspects to cover.
+    @par Fields
+    - subjects: Compared items (comparison questions only).
+    - dimensions: Comparison table rows: from the question when it names them, else the defaults.
+    - breadth: "broad" for summaries (retrieve more context), else "focused".
+    - premise: Leading statements/conditions that frame the question parts ("If a payment fails, ...").
+    - reasons: Human-readable explanation of the classification.
+    """
+
     question: str
     answer_type: AnswerType
     structure: Structure
@@ -175,13 +224,19 @@ class QueryAnalysis:
 
     @property
     def multi_aspect(self) -> bool:
+        """! @brief True when the question has more than one aspect to cover."""
         return len(self.aspects) > 1
 
     @property
     def sub_questions(self) -> list[str]:
+        """! @brief Search query of every aspect, in order."""
         return [aspect.query for aspect in self.aspects]
 
     def to_dict(self) -> dict:
+        """!
+        @brief Serialise the analysis for the API.
+        @return Dict with every field except the question; aspects are serialised too.
+        """
         return {
             "answer_type": self.answer_type,
             "structure": self.structure,
@@ -196,6 +251,13 @@ class QueryAnalysis:
 
 
 def analyze_question(question: str) -> QueryAnalysis:
+    """!
+    @brief Classify a question and split it into the aspects the evidence and answer must cover.
+    @details Checked in order: comparison (in any part) -> summary request -> multi-part question ->
+    relationship -> explanation -> single factual question.
+    @param question The user's question.
+    @return The analysis.
+    """
     q = " ".join(question.strip().split())
     premise, parts = _split_parts(q)
 
@@ -239,7 +301,13 @@ def analyze_question(question: str) -> QueryAnalysis:
 
 # ------------------------------------------------------------------ parts
 def _split_parts(q: str) -> tuple[str | None, list[str]]:
-    """Split into question parts; leading statements and conditions become the premise."""
+    """!
+    @brief Split into question parts; leading statements and conditions become the premise.
+    @details Sentences are split into clauses; clauses under three words are merged into the previous
+    one. Parts without terminal punctuation get a "?".
+    @param q Whitespace-normalised question.
+    @return (premise or None, parts); [q] as the only part when no clause looks like a question.
+    """
     premise: list[str] = []
     parts: list[str] = []
     for sentence in _SENTENCE_SPLIT.split(q):
@@ -262,24 +330,48 @@ def _split_parts(q: str) -> tuple[str | None, list[str]]:
 
 
 def _part_aspect(label: str, query: str, context_terms: list[str] | None = None) -> Aspect:
+    """!
+    @brief Build a "part" aspect from a question clause.
+    @param label The clause (trailing punctuation is stripped).
+    @param query Search query for the clause.
+    @param context_terms Terms borrowed from the part it refers back to.
+    @return The aspect, with the clause's content terms as its terms.
+    """
     return Aspect(label.rstrip("?.! "), query, "part", content_terms(label), context_terms or [])
 
 
 def _referenced(part: str, index: int, parts: list[str]) -> list[str]:
-    """Terms of the previous part, for a short part that refers back to it ("the action taken for each")."""
+    """!
+    @brief Terms of the previous part, for a short part that refers back to it ("the action taken for each").
+    @param part The current part.
+    @param index Position of the part.
+    @param parts All parts.
+    @return Content terms of the previous part, or [] when the part stands on its own.
+    """
     if index and _PRONOUN_REF.search(part) and len(content_terms(part)) <= 2:
         return content_terms(parts[index - 1])
     return []
 
 
 def _with_context(part: str, index: int, parts: list[str]) -> str:
-    """Follow-on parts ("who owns it?", "which is done in SQL?") borrow the previous part's terms."""
+    """!
+    @brief Follow-on parts ("who owns it?", "which is done in SQL?") borrow the previous part's terms.
+    @param part The current part.
+    @param index Position of the part.
+    @param parts All parts.
+    @return The part, with the previous part's content terms appended when it refers back or is short.
+    """
     if index and (_PRONOUN_REF.search(part) or len(content_terms(part)) < 3):
         return f"{part} {' '.join(content_terms(parts[index - 1]))}"
     return part
 
 
 def _summary_topics(topic: str) -> list[str]:
+    """!
+    @brief Split the object of a summary request into topics ("X, Y and Z").
+    @param topic Text after the summary verb.
+    @return The topics, or [topic] unless every piece has at least two words and a content term.
+    """
     topic = topic.strip(" ?.!")
     pieces = [p.strip(" ,") for p in re.split(r",?\s+(?:and|including|as well as)\s+|,\s+", topic) if p.strip(" ,")]
     pieces = [_LEADING_ARTICLE.sub("", p) for p in pieces]
@@ -290,7 +382,14 @@ def _summary_topics(topic: str) -> list[str]:
 
 # ------------------------------------------------------------ comparison
 def _comparison(part: str) -> tuple[list[str], str, list[str]] | None:
-    """Return (subjects, focus words, explicit dimensions) when the clause compares two or more items."""
+    """!
+    @brief Return (subjects, focus words, explicit dimensions) when the clause compares two or more items.
+    @details Tries, in order: pair patterns ("how does A differ from B"), list patterns ("compare A,
+    B and C"), "A rather than B", "A or B" choices, then a plain enumeration. Rejects duplicate,
+    long (> 6 words), numeric or content-free items.
+    @param part One question clause.
+    @return (subjects, focus words, dimensions), or None when the clause is not a comparison.
+    """
     text = part.strip()
     dimensions: list[str] = []
     if tail := _DIMENSION_TAIL.search(text):
@@ -333,7 +432,11 @@ def _comparison(part: str) -> tuple[list[str], str, list[str]] | None:
 
 
 def _enumeration(text: str) -> list[str] | None:
-    """Three or more short items ("A, B and C ...") in a question clause."""
+    """!
+    @brief Three or more short items ("A, B and C ...") in a question clause.
+    @param text Question clause.
+    @return The items (each at most four words), or None when there is no such enumeration.
+    """
     match = _ENUMERATION.search(text)
     if not match or re.search(r"\d", match.group("items")):
         return None
@@ -354,7 +457,11 @@ def _enumeration(text: str) -> list[str] | None:
 
 
 def _share_head_noun(subjects: list[str]) -> list[str]:
-    """'HNSW and IVF indexes' -> 'HNSW indexes', 'IVF indexes' (shared head noun on the last item)."""
+    """!
+    @brief 'HNSW and IVF indexes' -> 'HNSW indexes', 'IVF indexes' (shared head noun on the last item).
+    @param subjects Compared items.
+    @return Items with the head noun distributed, or the input unchanged.
+    """
     *earlier, last = subjects
     words = last.split()
     head = words[-1]
@@ -370,6 +477,11 @@ def _share_head_noun(subjects: list[str]) -> list[str]:
 
 
 def _phrase_before(text: str) -> str:
+    """!
+    @brief Noun phrase ending at the end of ``text``, scanning backwards until a breaker word or comma.
+    @param text Text before "or" / "rather than".
+    @return Up to four words.
+    """
     words: list[str] = []
     for word in reversed(text.replace(",", " , ").split()):
         clean = word.strip("?.!;:\"'()").lower()
@@ -380,6 +492,11 @@ def _phrase_before(text: str) -> str:
 
 
 def _phrase_after(text: str) -> str:
+    """!
+    @brief Noun phrase at the start of ``text``, skipping leading breaker words, ending at punctuation or a breaker.
+    @param text Text after "or" / "rather than".
+    @return Up to four words.
+    """
     words: list[str] = []
     for word in text.split():
         clean = word.strip("?.!;:\"'(),").lower()
@@ -394,6 +511,11 @@ def _phrase_after(text: str) -> str:
 
 
 def _clean_items(items: list[str]) -> list[str]:
+    """!
+    @brief Strip punctuation, leading articles and a trailing "approach"/"option" from items.
+    @param items Raw items.
+    @return Non-empty cleaned items.
+    """
     cleaned = []
     for item in items:
         item = item.strip(" ,;:?.!\"'")
@@ -408,6 +530,18 @@ def _clean_items(items: list[str]) -> list[str]:
 def _comparison_analysis(
     q: str, subjects: list[str], focus: str, dimensions: list[str], extra_parts: list[str], premise: str | None
 ) -> QueryAnalysis:
+    """!
+    @brief Build the analysis for a comparison question.
+    @details One "subject" aspect per item, matched on terms distinctive to that item; extra
+    question parts become "part" aspects. Table dimensions come from the question or the defaults.
+    @param q The full question.
+    @param subjects Compared items.
+    @param focus Focus words appended to each item's search query.
+    @param dimensions Dimensions named in the question.
+    @param extra_parts Other question parts.
+    @param premise Leading statement/condition, if any.
+    @return The comparison analysis.
+    """
     term_lists = [subject_terms(s) for s in subjects]
     counts: dict[str, int] = {}
     for terms in term_lists:

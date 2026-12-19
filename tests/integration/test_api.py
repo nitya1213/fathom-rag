@@ -1,4 +1,8 @@
-"""HTTP API: every documented endpoint, error handling and response contracts."""
+"""!
+@file test_api.py
+@brief HTTP API: every documented endpoint, error handling and response contracts.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -8,10 +12,12 @@ from fastapi.testclient import TestClient
 
 
 def _doc_id(client: TestClient, name: str) -> str:
+    """! @brief Look up a document id by file name through GET /documents."""
     return next(d["document_id"] for d in client.get("/documents").json() if d["name"] == name)
 
 
 def test_health_reports_components(client: TestClient):
+    """! @brief /health reports the vector store, database and LLM components."""
     body = client.get("/health").json()
     assert body["status"] == "ok"
     assert body["components"]["vector_store"]["status"] == "ok"
@@ -20,6 +26,7 @@ def test_health_reports_components(client: TestClient):
 
 
 def test_upload_list_get_delete_cycle(client: TestClient):
+    """! @brief Upload, duplicate detection, detail with chunks, delete, then 404."""
     files = [("files", ("notes.txt", b"Expense claims are approved by the Finance Desk within 3 days.", "text/plain"))]
     response = client.post("/documents/upload", files=files, data={"category": "finance", "tags": "expenses,approvals"})
     assert response.status_code == 201
@@ -37,6 +44,7 @@ def test_upload_list_get_delete_cycle(client: TestClient):
 
 
 def test_upload_errors(client: TestClient):
+    """! @brief Unsupported types return 415 and broken PDFs 422, without leaking tracebacks."""
     bad_type = client.post("/documents/upload", files=[("files", ("x.exe", b"MZ", "application/octet-stream"))])
     assert bad_type.status_code == 415 and bad_type.json()["error"] == "unsupported_file_type"
     fake_pdf = client.post("/documents/upload", files=[("files", ("x.pdf", b"not a pdf", "application/pdf"))])
@@ -45,12 +53,14 @@ def test_upload_errors(client: TestClient):
 
 
 def test_reindex_endpoint(client: TestClient):
+    """! @brief POST /documents/reindex re-indexes the requested document."""
     doc_id = _doc_id(client, "business_kpi_handbook.md")
     body = client.post("/documents/reindex", json={"document_ids": [doc_id]}).json()
     assert body["reindexed"] == [doc_id] and body["failed"] == []
 
 
 def test_chat_and_history(client: TestClient):
+    """! @brief /chat answers with citations and timings, and the history can be read and deleted."""
     response = client.post(
         "/chat", json={"question": "When is a post-incident review completed?", "session_id": "api-1"}
     )
@@ -64,12 +74,14 @@ def test_chat_and_history(client: TestClient):
 
 
 def test_chat_validation_errors(client: TestClient):
+    """! @brief /chat rejects an empty question, a bad session id and an out-of-range top_k with 422."""
     assert client.post("/chat", json={"question": ""}).status_code == 422
     assert client.post("/chat", json={"question": "hi", "session_id": "bad id!"}).status_code == 422
     assert client.post("/chat", json={"question": "x", "top_k": 500}).status_code == 422
 
 
 def test_chat_stream_ndjson(client: TestClient):
+    """! @brief /chat/stream emits NDJSON start, token and end events."""
     with client.stream("POST", "/chat/stream", json={"question": "What does rule DQ-004 check?"}) as response:
         assert response.headers["content-type"].startswith("application/x-ndjson")
         events = [json.loads(line) for line in response.iter_lines() if line]
@@ -78,6 +90,7 @@ def test_chat_stream_ndjson(client: TestClient):
 
 
 def test_retrieval_search_strategies(client: TestClient):
+    """! @brief /retrieval/search works for the semantic, keyword, hybrid and graph strategies."""
     for strategy in ("semantic", "keyword", "hybrid", "graph"):
         body = client.post(
             "/retrieval/search", json={"query": "customer churn rate formula", "strategy": strategy, "top_k": 3}
@@ -88,12 +101,14 @@ def test_retrieval_search_strategies(client: TestClient):
 
 
 def test_retrieval_filter_by_document(client: TestClient):
+    """! @brief A document filter restricts search results to that document."""
     doc_id = _doc_id(client, "data_quality_framework.txt")
     body = client.post("/retrieval/search", json={"query": "freshness", "document_ids": [doc_id]}).json()
     assert {r["document_id"] for r in body["results"]} == {doc_id}
 
 
 def test_graph_search_endpoint(client: TestClient):
+    """! @brief Graph search returns entities, facts and chunks, and the entity listing honours its limit."""
     body = client.post(
         "/retrieval/graph-search", json={"query": "How is the bronze layer related to the gold layer?"}
     ).json()
@@ -105,6 +120,10 @@ def test_graph_search_endpoint(client: TestClient):
 
 
 def test_analytics_endpoint_nl_and_structured(client: TestClient):
+    """!
+    @brief /analytics/query handles natural-language and structured queries and rejects invalid ones; dataset and
+           examples endpoints work.
+    """
     nl = client.post("/analytics/query", json={"question": "Which region has the highest total revenue?"}).json()
     assert nl["operation"] == "rank" and nl["table"]
     structured = client.post(
@@ -132,6 +151,10 @@ def test_analytics_endpoint_nl_and_structured(client: TestClient):
 
 
 def test_evaluation_run_and_results(client: TestClient):
+    """!
+    @brief /evaluation/run returns bounded metrics for the chosen configurations and the run appears in
+           /evaluation/results.
+    """
     run = client.post(
         "/evaluation/run",
         json={
@@ -155,6 +178,7 @@ def test_evaluation_run_and_results(client: TestClient):
 
 
 def test_evaluation_questions_endpoint(client: TestClient):
+    """! @brief /evaluation/questions lists all 80 questions and filters by category."""
     body = client.get("/evaluation/questions").json()
     assert body["total"] == 80
     unanswerable = client.get("/evaluation/questions", params={"category": "unanswerable"}).json()
@@ -163,11 +187,13 @@ def test_evaluation_questions_endpoint(client: TestClient):
 
 
 def test_unknown_route_and_document(client: TestClient):
+    """! @brief Unknown documents and routes return not_found / 404."""
     assert client.get("/documents/doc_missing").json()["error"] == "not_found"
     assert client.get("/nope").status_code == 404
 
 
 def test_cors_is_off_by_default_and_opt_in(client: TestClient, container, settings):
+    """! @brief CORS headers are absent by default and only sent for configured origins."""
     from app.main import create_app
 
     preflight = {"Origin": "https://evil.example", "Access-Control-Request-Method": "DELETE"}

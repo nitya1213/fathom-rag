@@ -1,5 +1,7 @@
-"""Chat use-case: the end-to-end question answering workflow.
-
+"""!
+@file chat_service.py
+@brief Chat use case: the end-to-end question answering workflow.
+@details
 Version 1 (``mode="v1"``) - foundational RAG:
     question -> query embedding -> vector top-k -> evidence gate -> grounded generation
     -> validation -> citations
@@ -11,6 +13,7 @@ Version 2 (``mode="v2"``) - advanced RAG:
     -> coverage-aware evidence selection -> evidence gate -> structured grounded generation
     -> claim-level validation -> citations, faithfulness and completeness
     If the advanced workflow fails, it falls back to standard hybrid RAG.
+@author nitya
 """
 
 from __future__ import annotations
@@ -68,6 +71,10 @@ _STRATEGY_TO_ROUTE = {
 }
 
 
+## @brief Per-request chat options (part of the chat API request body).
+#  @details mode selects the V1 or V2 workflow; strategy "auto" lets the router decide;
+#  top_k / candidate_k override the configured result and rerank pool sizes; use_agent enables the
+#  LLM tool planner; document_ids / categories restrict retrieval to those documents.
 class ChatOptions(BaseModel):
     mode: Literal["v1", "v2"] = "v2"
     strategy: Literal["auto", "semantic", "keyword", "hybrid", "graph"] = "auto"
@@ -79,12 +86,34 @@ class ChatOptions(BaseModel):
     categories: list[str] = Field(default_factory=list)
 
     def search_filter(self) -> SearchFilter | None:
+        """!
+        @brief Metadata filter built from document_ids and categories.
+        @return The filter, or None when neither is set.
+        """
         f = SearchFilter(document_ids=self.document_ids, categories=self.categories)
         return None if f.is_empty() else f
 
 
 @dataclass
 class PreparedTurn:
+    """!
+    @brief Everything gathered for one question before the answer is generated.
+    @par Fields
+    - retrieval_query: Standalone query used for retrieval (follow-ups are rewritten with history).
+    - strategy: Retrieval strategy actually used.
+    - route: Router decision (V2 only).
+    - contexts: Final passages given to the generator; their 1-based positions are the citation markers.
+    - analytics: Analytics results; cited as [A1], [A2], ...
+    - reasoning: Human-readable steps shown in the UI.
+    - trace: Agent tool call trace.
+    - planner: Which planner produced the tool plan.
+    - direct: A ready answer that skips generation (out of scope, analytics-only).
+    - reranker_status: "applied", "disabled" or "unavailable".
+    - focus_questions: Per-step questions passed to the generator when several searches were run.
+    - timings: Milliseconds per stage.
+    - fallback_used: True when the V2 workflow failed and standard hybrid RAG was used.
+    """
+
     question: str
     retrieval_query: str
     options: ChatOptions
@@ -108,11 +137,15 @@ class PreparedTurn:
 
     @property
     def answerable(self) -> bool:
+        """! @brief True when there are analytics results or the evidence gate passed."""
         return bool(self.analytics) or (self.evidence is not None and self.evidence.sufficient)
 
 
 class ChatService:
-    """Answers a question end to end (V1 or V2 workflow) and stores the turn; ``ask`` or ``stream``."""
+    """!
+    @brief Answers a question end to end (V1 or V2 workflow) and stores the turn.
+    @details Entry points: ``ask`` or ``stream``.
+    """
 
     def __init__(
         self,
@@ -126,6 +159,18 @@ class ChatService:
         history_turns: int = 4,
         default_top_k: int = 5,
     ) -> None:
+        """!
+        @brief Wire the chat workflow.
+        @param retrieval Retrieval service.
+        @param router Query router (V2).
+        @param orchestrator Agent orchestrator that runs the tool plan (V2).
+        @param generator Grounded answer generator.
+        @param gate Evidence gate; its thresholds are also used by the coverage checker.
+        @param chats Chat history repository.
+        @param llm LLM provider used to rewrite follow-up questions; None to skip rewriting.
+        @param history_turns Number of previous turns (user + assistant) loaded as history; 0 disables history.
+        @param default_top_k Number of passages when the request does not set top_k.
+        """
         self.retrieval = retrieval
         self.router = router
         self.orchestrator = orchestrator
@@ -141,6 +186,14 @@ class ChatService:
     def ask(
         self, question: str, session_id: str = "default", options: ChatOptions | None = None, persist: bool = True
     ) -> dict:
+        """!
+        @brief Answer a question and persist the turn.
+        @param question The user's question.
+        @param session_id Conversation id used to load and store history.
+        @param options Chat options; defaults when None.
+        @param persist Store the question and answer in the chat history.
+        @return The chat response as a dict (answer, citations, contexts, quality, reasoning, timings, ...).
+        """
         options = options or ChatOptions()
         started = time.perf_counter()
         history = self._history(session_id)
@@ -157,7 +210,14 @@ class ChatService:
     def stream(
         self, question: str, session_id: str = "default", options: ChatOptions | None = None, persist: bool = True
     ) -> Iterator[dict]:
-        """Yield NDJSON-ready events: ``start`` (retrieval results), ``token``..., ``end`` (validated answer)."""
+        """!
+        @brief Yield NDJSON-ready events: ``start`` (retrieval results), ``token``..., ``end`` (validated answer).
+        @param question The user's question.
+        @param session_id Conversation id used to load and store history.
+        @param options Chat options; defaults when None.
+        @param persist Store the question and answer in the chat history.
+        @return An iterator of event dicts; the ``end`` event carries the same fields as ask().
+        """
         options = options or ChatOptions()
         started = time.perf_counter()
         history = self._history(session_id)
@@ -185,6 +245,11 @@ class ChatService:
         yield {"type": "end", **response}
 
     def history(self, session_id: str) -> list[dict]:
+        """!
+        @brief Full stored history of a conversation.
+        @param session_id Conversation id.
+        @return Messages (role, content, payload, created_at) oldest first.
+        """
         return [
             {
                 "role": row.role,
@@ -196,10 +261,23 @@ class ChatService:
         ]
 
     def clear(self, session_id: str) -> int:
+        """!
+        @brief Delete a conversation's history.
+        @param session_id Conversation id.
+        @return Number of deleted messages.
+        """
         return self.chats.clear(session_id)
 
     # ============================================================== prepare
     def prepare(self, question: str, options: ChatOptions, history: list[dict] | None = None) -> PreparedTurn:
+        """!
+        @brief Run everything before generation: contextualise, analyse, retrieve, check evidence.
+        @details V2 errors are logged and answered with standard hybrid RAG instead (fallback_used).
+        @param question The user's question.
+        @param options Chat options (mode decides V1 or V2).
+        @param history Recent messages, used to rewrite follow-up questions.
+        @return The prepared turn.
+        """
         question = question.strip()
         retrieval_query = self._contextualize(question, history or [])
         top_k = options.top_k or self.default_top_k
@@ -229,7 +307,14 @@ class ChatService:
             return turn
 
     def _prepare_v1(self, question: str, rq: str, options: ChatOptions, top_k: int) -> PreparedTurn:
-        """Foundational RAG: dense retrieval only, no reranking, routing, graph or agents."""
+        """!
+        @brief Foundational RAG: dense retrieval only, no reranking, routing, graph or agents.
+        @param question The user's question.
+        @param rq Retrieval query.
+        @param options Chat options (only the metadata filter is used).
+        @param top_k Number of passages.
+        @return The prepared turn with the evidence assessment.
+        """
         t0 = time.perf_counter()
         outcome = self.retrieval.search(
             rq, "semantic", top_k=top_k, use_reranker=False, search_filter=options.search_filter()
@@ -245,6 +330,15 @@ class ChatService:
     def _prepare_standard(
         self, question: str, rq: str, options: ChatOptions, top_k: int, strategy: str
     ) -> PreparedTurn:
+        """!
+        @brief Single-strategy RAG with reranking and context filtering (used as the V2 fallback).
+        @param question The user's question.
+        @param rq Retrieval query.
+        @param options Chat options (candidate_k, reranker, filter).
+        @param top_k Number of passages.
+        @param strategy Retrieval strategy name.
+        @return The prepared turn with the evidence assessment.
+        """
         outcome = self.retrieval.search(
             rq,
             strategy,
@@ -263,6 +357,18 @@ class ChatService:
     def _prepare_v2(
         self, question: str, rq: str, options: ChatOptions, top_k: int, analysis: QueryAnalysis
     ) -> PreparedTurn:
+        """!
+        @brief Advanced RAG: route, run the agent tool plan, check coverage per part, gate the evidence.
+        @details Broad (summary) questions keep more passages: min(10, max(top_k + 3, 8)).
+        Out-of-scope questions get a direct refusal; analytics questions are answered directly from
+        the analytics result, or fall back to hybrid document search when the dataset cannot answer.
+        @param question The user's question.
+        @param rq Retrieval query.
+        @param options Chat options.
+        @param top_k Number of passages.
+        @param analysis Query analysis of the question.
+        @return The prepared turn.
+        """
         t0 = time.perf_counter()
         if options.strategy != "auto":
             decision = RouteDecision(
@@ -347,7 +453,16 @@ class ChatService:
 
     # ============================================================ coverage
     def _ensure_coverage(self, turn: PreparedTurn, run: AgentRun, ctx: ToolContext, top_k: int) -> None:
-        """Every part of the question needs its own evidence; search again once for parts that lack it."""
+        """!
+        @brief Every part of the question needs its own evidence; search again once for parts that lack it.
+        @details At most 3 parts get an additional retrieval (wider pool of at least 40 candidates). A part
+        that refers back to the previous one borrows that part's bridge terms. The final context is then
+        selected per part with a budget of min(10, max(top_k, 2 * parts + 2)).
+        @param turn Turn being prepared; contexts, coverage, trace and reasoning are updated.
+        @param run Agent run whose step results form the candidate pool.
+        @param ctx Tool context of the run (filter, reranker, candidate_k).
+        @param top_k Number of passages requested.
+        """
         analysis = turn.analysis
         use_reranker = turn.options.use_reranker
         pool = list({r.chunk_id: r for step in run.steps for r in step.results}.values())
@@ -398,7 +513,12 @@ class ChatService:
             turn.reasoning.append({"step": f"Coverage: {cov.label}", "detail": detail})
 
     def _report_coverage(self, turn: PreparedTurn, use_reranker: bool) -> None:
-        """Coverage without additional retrieval (V1, single-part questions, fallback)."""
+        """!
+        @brief Coverage without additional retrieval (V1, single-part questions, fallback).
+        @details For a single-part question the report is not "checked": the evidence gate alone decides.
+        @param turn Turn with analysis, contexts and evidence; its coverage is set.
+        @param use_reranker Use the cross-encoder for per-part relevance.
+        """
         analysis = turn.analysis
         if analysis is None:
             return
@@ -412,6 +532,12 @@ class ChatService:
         turn.coverage = self.coverage.report(analysis, evidence, turn.contexts, checked=False)
 
     def _absorb_run(self, turn: PreparedTurn, run: AgentRun, top_k: int) -> None:
+        """!
+        @brief Copy an agent run's results into the turn (trace, graph facts, analytics, contexts, reasoning).
+        @param turn Turn to update.
+        @param run Finished agent run.
+        @param top_k Number of passages to keep from the fused tool results.
+        """
         turn.planner = run.planner
         turn.trace.extend(run.trace)
         turn.graph_facts = run.graph_facts[:12]
@@ -434,7 +560,14 @@ class ChatService:
 
     @staticmethod
     def _fuse_steps(run: AgentRun, top_k: int) -> list[RetrievedChunk]:
-        """Combine evidence from several tool calls. Multi-part questions interleave parts for coverage."""
+        """!
+        @brief Combine evidence from several tool calls. Multi-part questions interleave parts for coverage.
+        @details Results are interleaved round-robin across steps (limit min(top_k + 2, 8)). If that is
+        too many, the first `limit` interleaved results plus the top 2 by RRF across steps are kept.
+        @param run Agent run.
+        @param top_k Number of passages requested.
+        @return The combined passages.
+        """
         steps = [s for s in run.steps if s.results]
         if not steps:
             return []
@@ -455,6 +588,11 @@ class ChatService:
         return [r for r in merged if r.chunk_id in keep][:limit]
 
     def _verify_sub_questions(self, turn: PreparedTurn, run: AgentRun) -> None:
+        """!
+        @brief Add a reasoning step per sub-question saying whether its own results pass the evidence gate.
+        @param turn Turn whose reasoning is extended.
+        @param run Agent run; nothing is added when it has fewer than 2 sub-questions.
+        """
         if len(run.sub_questions) < 2:
             return
         for step in run.steps:
@@ -465,13 +603,26 @@ class ChatService:
 
     # ============================================================ generate
     def _generate(self, turn: PreparedTurn, history: list[dict]) -> GeneratedAnswer:
+        """!
+        @brief Generate the grounded answer, or the insufficient-evidence answer if not answerable.
+        @param turn Prepared turn.
+        @param history Recent messages.
+        @return The generated answer.
+        """
         if not turn.answerable:
             return self.generator.insufficient(turn.question)
         return self.generator.generate(**self._generation_args(turn, history))
 
     @staticmethod
     def _generation_args(turn: PreparedTurn, history: list[dict]) -> dict:
-        """Shared by ask() and stream() so both paths always produce the same answer."""
+        """!
+        @brief Keyword arguments for the generator, shared by ask() and stream() so both paths always
+        produce the same answer.
+        @details Contexts are only passed when the evidence is sufficient.
+        @param turn Prepared turn.
+        @param history Recent messages.
+        @return Generator keyword arguments.
+        """
         args = {
             "question": turn.question,
             "contexts": turn.contexts if (turn.evidence and turn.evidence.sufficient) else [],
@@ -486,7 +637,15 @@ class ChatService:
 
     # ============================================================= helpers
     def _contextualize(self, question: str, history: list[dict]) -> str:
-        """Turn a follow-up ("what about its threshold?") into a standalone retrieval query."""
+        """!
+        @brief Turn a follow-up ("what about its threshold?") into a standalone retrieval query.
+        @details Only questions of at most 14 words with a follow-up cue (pronoun, "what about", ...) are
+        rewritten. The LLM rewrite is used when it looks usable; otherwise the previous user question is
+        prepended.
+        @param question The user's question.
+        @param history Recent messages.
+        @return The retrieval query (the question itself when it is not a follow-up).
+        """
         previous = [m["content"] for m in history if m["role"] == "user"]
         if not previous or not _FOLLOW_UP.search(question) or len(question.split()) > 14:
             return question
@@ -515,12 +674,24 @@ class ChatService:
         return f"{previous[-1]} {question}"
 
     def _history(self, session_id: str) -> list[dict]:
+        """!
+        @brief Recent messages of a conversation for prompting.
+        @param session_id Conversation id.
+        @return Up to 2 * history_turns messages as {"role", "content"} dicts, oldest first.
+        """
         if self.history_turns <= 0:
             return []
         rows = self.chats.history(session_id, limit=self.history_turns * 2)
         return [{"role": r.role, "content": r.content} for r in rows]
 
     def _persist(self, session_id: str, question: str, response: dict) -> None:
+        """!
+        @brief Store the question and the answer (with a subset of the response as payload).
+        @details Failures are logged and never fail the request.
+        @param session_id Conversation id.
+        @param question The user's question.
+        @param response The full chat response.
+        """
         try:
             self.chats.add_message(session_id, "user", question)
             payload = {
@@ -554,6 +725,12 @@ class ChatService:
 
     @staticmethod
     def _context_dict(i: int, item: RetrievedChunk) -> dict:
+        """!
+        @brief JSON-ready form of one context passage.
+        @param i 1-based citation marker of the passage.
+        @param item The passage.
+        @return Passage fields with rounded scores.
+        """
         c = item.chunk
         return {
             "marker": str(i),
@@ -570,6 +747,11 @@ class ChatService:
         }
 
     def _retrieval_payload(self, turn: PreparedTurn) -> dict:
+        """!
+        @brief Response fields known before generation (sent in the stream's ``start`` event).
+        @param turn Prepared turn.
+        @return Mode, route, strategy, contexts, graph facts, analytics, reasoning, evidence, coverage, ...
+        """
         return {
             "mode": turn.options.mode,
             "route": turn.route.to_dict() if turn.route else None,
@@ -590,6 +772,13 @@ class ChatService:
         }
 
     def _response(self, turn: PreparedTurn, answer: GeneratedAnswer, session_id: str) -> dict:
+        """!
+        @brief Full chat response: the retrieval payload plus answer, citations, validation and quality.
+        @param turn Prepared turn.
+        @param answer Generated answer.
+        @param session_id Conversation id.
+        @return The response dict.
+        """
         payload = self._retrieval_payload(turn)
         payload.update(
             {
@@ -610,7 +799,12 @@ class ChatService:
 
     @staticmethod
     def _quality(turn: PreparedTurn, answer: GeneratedAnswer) -> dict:
-        """Faithfulness (support) and completeness (coverage of the question's parts), kept separate."""
+        """!
+        @brief Faithfulness (support) and completeness (coverage of the question's parts), kept separate.
+        @param turn Prepared turn (analysis and coverage).
+        @param answer Generated answer with its validation report.
+        @return Dict with "faithfulness", "completeness", "evidence_coverage" and "citations" counts.
+        """
         report = answer.validation.to_dict() if answer.validation else {}
         claims = report.get("claims", [])
         if answer.insufficient_evidence:
@@ -650,6 +844,12 @@ class ChatService:
 
     @staticmethod
     def _sources(turn: PreparedTurn, answer: GeneratedAnswer) -> list[dict]:
+        """!
+        @brief Context passages grouped by document.
+        @param turn Prepared turn.
+        @param answer Generated answer (its citations mark which passages were cited).
+        @return One entry per document with its markers, cited markers and best (rerank) score.
+        """
         cited = {c.chunk_id for c in answer.citations}
         by_doc: dict[str, dict] = {}
         for i, item in enumerate(turn.contexts, 1):
@@ -667,11 +867,20 @@ class ChatService:
 
 
 def _retry_query(aspect: Aspect) -> str:
-    """A broader query for a part that had no evidence: the bare item name, or the part itself."""
+    """!
+    @brief A broader query for a part that had no evidence: the bare item name, or the part itself.
+    @param aspect The uncovered part.
+    @return The retry query.
+    """
     return aspect.label if aspect.kind == "subject" else aspect.query
 
 
 def _describe_analysis(analysis: QueryAnalysis) -> str:
+    """!
+    @brief One-line summary of the query analysis for the reasoning panel.
+    @param analysis Query analysis.
+    @return Answer type, compared items, dimensions, number of parts and answer structure.
+    """
     text = analysis.answer_type.replace("_", "-")
     if analysis.subjects:
         text += f" of {', '.join(analysis.subjects)}"

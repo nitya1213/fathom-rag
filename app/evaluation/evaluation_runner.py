@@ -1,9 +1,12 @@
-"""Evaluation runner: compares retrieval configurations and answer pipelines on a labelled set.
-
+"""!
+@file evaluation_runner.py
+@brief Evaluation runner: compares retrieval configurations and answer pipelines on a labelled set.
+@details
 Relevance labels come from the dataset's document manifest and verbatim evidence excerpts and
 are resolved to the current document IDs and chunk IDs at run time, so the dataset stays valid
 when chunking parameters change. All configurations are scored on the same questions against
 the same labels.
+@author nitya
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from app.services.retrieval_service import RetrievalService
 
 logger = get_logger(__name__)
 
+## Retrieval configurations that can be compared: name -> search strategy and reranker flag.
 RETRIEVAL_CONFIGS: dict[str, dict] = {
     "v1_semantic": {"strategy": "semantic", "use_reranker": False},
     "bm25_keyword": {"strategy": "keyword", "use_reranker": False},
@@ -41,11 +45,14 @@ RETRIEVAL_CONFIGS: dict[str, dict] = {
     "graph_hybrid": {"strategy": "graph", "use_reranker": False},
     "graph_hybrid_rerank": {"strategy": "graph", "use_reranker": True},
 }
+## Answer pipelines that can be compared: name -> chat options.
 ANSWER_CONFIGS: dict[str, ChatOptions] = {
     "v1_basic_rag": ChatOptions(mode="v1"),
     "v2_advanced_rag": ChatOptions(mode="v2"),
 }
+## Retrieval metrics broken down by category and domain (``{k}`` is filled in at run time).
 BREAKDOWN_RETRIEVAL_METRICS = ("recall@{k}", "mrr", "hit_rate@{k}", "evidence_recall@{k}")
+## Answer metrics broken down by category and domain.
 BREAKDOWN_ANSWER_METRICS = (
     "answer_relevance",
     "keyword_recall",
@@ -58,6 +65,10 @@ BREAKDOWN_ANSWER_METRICS = (
 
 
 class EvaluationRunner:
+    """!
+    @brief Runs the evaluation dataset through retrieval configurations and answer pipelines and saves a report.
+    """
+
     def __init__(
         self,
         settings: Settings,
@@ -68,6 +79,16 @@ class EvaluationRunner:
         results: EvaluationRepository,
         llm: LLMProvider | None = None,
     ) -> None:
+        """!
+        @brief Create the runner.
+        @param settings Application settings (dataset path, results folder, chunking).
+        @param retrieval Retrieval service used for the retrieval comparison.
+        @param chat Chat service used for the answer comparison.
+        @param documents Document repository (the indexed chunks).
+        @param embeddings Embedding service used for answer relevance.
+        @param results Repository where run summaries are stored.
+        @param llm Optional LLM used as a judge.
+        """
         self.settings = settings
         self.retrieval = retrieval
         self.chat = chat
@@ -88,6 +109,19 @@ class EvaluationRunner:
         dataset_path: Path | None = None,
         categories: list[str] | None = None,
     ) -> dict:
+        """!
+        @brief Run the evaluation and save the report (JSON, Markdown and a database row).
+        @param k Cut-off rank for retrieval metrics and number of passages for answers.
+        @param retrieval_configs Retrieval configurations to compare; None means all.
+        @param include_answers Whether to evaluate the answer pipelines too.
+        @param answer_configs Answer pipelines to compare; None means all.
+        @param llm_judge Also score answers with the LLM judge (only if an LLM is configured).
+        @param limit Only evaluate the first ``limit`` questions.
+        @param dataset_path Dataset to use instead of the configured one.
+        @param categories Only evaluate questions in these categories.
+        @return The full report.
+        @throws ValidationError If a configuration name is unknown or the knowledge base is empty.
+        """
         started = time.perf_counter()
         path = dataset_path or self.settings.resolve(self.settings.evaluation_dataset_path)
         dataset = load_eval_dataset(path, PROJECT_ROOT)
@@ -147,6 +181,16 @@ class EvaluationRunner:
     # ------------------------------------------------------------- labels
     @staticmethod
     def _labels(q: EvalQuestion, dataset: EvalDataset, chunks: list[Chunk]) -> dict:
+        """!
+        @brief Resolve a question's relevance labels to the current document and chunk ids.
+        @details A chunk is relevant when it belongs to a relevant document and contains one of the evidence
+        excerpts (compared with plain()).
+        @param q The question.
+        @param dataset The dataset (for the manifest file names).
+        @param chunks All indexed chunks.
+        @return ``chunks`` (relevant chunk ids), ``evidence_chunks`` (matching chunk ids per excerpt),
+                ``documents`` (relevant document ids) and ``document_names``.
+        """
         names = {doc_id: dataset.file_name(doc_id) for doc_id in q.relevant_document_ids if doc_id in dataset.documents}
         by_name = defaultdict(list)
         for chunk in chunks:
@@ -166,6 +210,16 @@ class EvaluationRunner:
 
     # ---------------------------------------------------------- retrieval
     def _eval_retrieval(self, name: str, questions: list[EvalQuestion], labels: dict, k: int) -> dict:
+        """!
+        @brief Score one retrieval configuration on the answerable questions that have matched evidence.
+        @details Adds document-level hit rate / recall and evidence recall (share of excerpts found in the top k)
+        to the standard metrics.
+        @param name Retrieval configuration name.
+        @param questions Questions to evaluate.
+        @param labels Relevance labels by question id.
+        @param k Cut-off rank.
+        @return Mean metrics, latency, breakdowns by category and domain, and per-question rows.
+        """
         config = RETRIEVAL_CONFIGS[name]
         rows, per_question, latencies = [], [], []
         for q in questions:
@@ -214,6 +268,19 @@ class EvaluationRunner:
     def _eval_answers(
         self, name: str, questions: list[EvalQuestion], dataset: EvalDataset, labels: dict, k: int, llm_judge: bool
     ) -> dict:
+        """!
+        @brief Score one answer pipeline on all questions.
+        @details Unanswerable questions are correct when declined, analytics questions when the computed value
+        matches, document questions by keyword recall (0 if refused). Refusal and analytics accuracy are added
+        to the summary.
+        @param name Answer pipeline name.
+        @param questions Questions to evaluate.
+        @param dataset The dataset (for analytics expectations).
+        @param labels Relevance labels by question id.
+        @param k Number of passages used for each answer.
+        @param llm_judge Whether to add LLM judge scores.
+        @return Mean metrics, latency, breakdowns by category and domain, and per-question rows.
+        """
         options = ANSWER_CONFIGS[name].model_copy(update={"top_k": k})
         per_question, document_rows = [], []
         latencies = []
@@ -270,6 +337,15 @@ class EvaluationRunner:
         }
 
     def _score_document_answer(self, q: EvalQuestion, lab: dict, response: dict, refused: bool) -> dict:
+        """!
+        @brief Answer-quality metrics for a document question.
+        @param q The question.
+        @param lab The question's relevance labels.
+        @param response The chat response dict.
+        @param refused Whether the system declined to answer.
+        @return Answer relevance, keyword recall, faithfulness, completeness, evidence coverage, context relevance
+                and citation correctness.
+        """
         cited_docs = [c["document_id"] for c in response["citations"]]
         ctx = response["contexts"]
         quality = response.get("quality") or {}
@@ -294,6 +370,13 @@ class EvaluationRunner:
 
     @staticmethod
     def _score_analytics(q: EvalQuestion, dataset: EvalDataset, response: dict) -> dict:
+        """!
+        @brief Check an analytics answer against the expected value (within tolerance) and expected label.
+        @param q The question.
+        @param dataset The dataset (analytics expectations and tolerance).
+        @param response The chat response dict.
+        @return ``analytics_correct``, ``correct`` and the expected and computed values.
+        """
         spec = dataset.analytics.get(q.analytics_id or "", {})
         expected, label = spec.get("expected_value"), spec.get("expected_label")
         results = response.get("analytics") or []
@@ -313,6 +396,12 @@ class EvaluationRunner:
         }
 
     def _judge(self, question: str, response: dict) -> dict:
+        """!
+        @brief Ask the LLM judge to score relevance and faithfulness (1-5, scaled to 0..1).
+        @param question The question.
+        @param response The chat response dict (answer and up to 5 contexts are sent).
+        @return ``judge_relevance`` and ``judge_faithfulness``, or an empty dict if the judge fails.
+        """
         context = "\n".join(f"[{c['marker']}] {c['text'][:600]}" for c in response["contexts"][:5])
         try:
             data = self.llm.generate_json(
@@ -335,6 +424,10 @@ class EvaluationRunner:
 
     # --------------------------------------------------------------- save
     def _save(self, report: dict) -> None:
+        """!
+        @brief Save the report: ``eval_<run_id>.json``, ``latest.json``, ``latest_report.md`` and a database row.
+        @param report The full report.
+        """
         out_dir = self.settings.evaluation_results_path
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / f"eval_{report['run_id']}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -351,6 +444,11 @@ class EvaluationRunner:
 
 
 def _count(values) -> dict[str, int]:
+    """!
+    @brief Count occurrences of each value.
+    @param values Iterable of hashable values.
+    @return Counts sorted by value.
+    """
     counts: dict[str, int] = defaultdict(int)
     for value in values:
         counts[value] += 1
@@ -358,11 +456,23 @@ def _count(values) -> dict[str, int]:
 
 
 def _rate(values) -> float | None:
+    """!
+    @brief Share of truthy values.
+    @param values Iterable of values.
+    @return The rate rounded to 4 decimals, or None when there are no values.
+    """
     items = [float(bool(v)) for v in values]
     return round(sum(items) / len(items), 4) if items else None
 
 
 def _breakdown(rows: list[dict], key: str, metrics) -> dict[str, dict]:
+    """!
+    @brief Mean of the given metrics per group (category or domain).
+    @param rows Per-question rows.
+    @param key Row field to group by.
+    @param metrics Metric names to average (missing and None values are skipped).
+    @return Per group: question count and metric means.
+    """
     groups: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
         groups[row[key]].append(row)
@@ -378,10 +488,20 @@ def _breakdown(rows: list[dict], key: str, metrics) -> dict[str, dict]:
 
 
 def _fmt(value) -> str:
+    """!
+    @brief Format a metric for the Markdown report.
+    @param value The metric value or None.
+    @return Three decimals, or ``"n/a"``.
+    """
     return "n/a" if value is None else f"{value:.3f}"
 
 
 def render_markdown_report(report: dict) -> str:
+    """!
+    @brief Render the evaluation report as Markdown tables (retrieval, answer quality and per-category breakdowns).
+    @param report The full report from EvaluationRunner.run().
+    @return The Markdown text.
+    """
     k = report["k"]
     ds = report["dataset"]
     lines = [

@@ -1,8 +1,12 @@
-"""Query router: decide *how* a question should be answered.
+"""!
+@file query_router.py
+@brief Query router: decide *how* a question should be answered.
+@details
 
 Deterministic rules handle the vast majority of questions (fast, free, explainable and
 testable). The LLM router is consulted only when ``ROUTER_USE_LLM=true`` *and* the rules
 are not confident (i.e. the question fell through to the default route).
+@author nitya
 """
 
 from __future__ import annotations
@@ -22,6 +26,8 @@ logger = get_logger(__name__)
 
 
 class Route(StrEnum):
+    """! @brief How a question is answered: a retrieval strategy, the analytics engine, both, or not at all."""
+
     SEMANTIC = "semantic"
     KEYWORD = "keyword"
     HYBRID = "hybrid"
@@ -32,6 +38,7 @@ class Route(StrEnum):
     UNSUPPORTED = "unsupported"
 
 
+## Retrieval strategy used for each route; routes missing here (analytics, unsupported) do no document search.
 ROUTE_TO_STRATEGY = {
     Route.SEMANTIC: "semantic",
     Route.KEYWORD: "keyword",
@@ -44,6 +51,14 @@ ROUTE_TO_STRATEGY = {
 
 @dataclass
 class RouteDecision:
+    """!
+    @brief The router's choice plus why it was made.
+    @par Fields
+    - confidence: Rule/LLM confidence in [0, 1]; below the LLM threshold the LLM router may override it.
+    - reasons: Human-readable reasons shown in the UI.
+    - method: "rules" or "llm".
+    """
+
     route: Route
     confidence: float
     reasons: list[str] = field(default_factory=list)
@@ -51,9 +66,14 @@ class RouteDecision:
 
     @property
     def strategy(self) -> str | None:
+        """! @brief Retrieval strategy for this route, or None when the route does no document search."""
         return ROUTE_TO_STRATEGY.get(self.route)
 
     def to_dict(self) -> dict:
+        """!
+        @brief Serialise the decision for the API.
+        @return Dict with route (as a string), confidence, reasons, method and strategy.
+        """
         data = asdict(self)
         data["route"] = self.route.value
         data["strategy"] = self.strategy
@@ -102,7 +122,10 @@ _MULTI_PART = re.compile(r"\?\s*\S.*\?|\b(and|also) (how|what|which|when|why|who
 
 
 class QueryRouter:
-    """Picks how to answer a question (semantic, keyword, hybrid, multi-document, graph, analytics...); entry point ``route``."""
+    """!
+    @brief Picks how to answer a question (semantic, keyword, hybrid, multi-document, graph, analytics...).
+    @details Entry point ``route``.
+    """
 
     def __init__(
         self,
@@ -113,6 +136,15 @@ class QueryRouter:
         data_cue: Callable[[str], str | None] | None = None,
         dataset_description: str = "no structured dataset loaded",
     ) -> None:
+        """!
+        @brief Create the router.
+        @param is_analytics Predicate: does the question ask for a dataset calculation?
+        @param llm Optional LLM for the fallback router.
+        @param use_llm Enable the LLM router (only effective when llm is given).
+        @param llm_threshold Rule decisions with lower confidence are sent to the LLM router.
+        @param data_cue Returns the dataset term a question mentions (e.g. a column value), or None.
+        @param dataset_description Short dataset description included in the LLM router prompt.
+        """
         self.is_analytics = is_analytics
         self.data_cue = data_cue or (lambda _: None)
         self.dataset_description = dataset_description
@@ -121,6 +153,12 @@ class QueryRouter:
         self.llm_threshold = llm_threshold
 
     def route(self, question: str, analysis: QueryAnalysis | None = None) -> RouteDecision:
+        """!
+        @brief Route a question: rules first, LLM only when enabled and the rules are not confident.
+        @param question The user's question.
+        @param analysis Optional pre-computed query analysis.
+        @return The routing decision.
+        """
         decision = self._rules(question, analysis)
         if self.use_llm and decision.confidence < self.llm_threshold:
             llm_decision = self._llm_route(question)
@@ -130,6 +168,15 @@ class QueryRouter:
 
     # -------------------------------------------------------------- rules
     def _rules(self, question: str, analysis: QueryAnalysis | None = None) -> RouteDecision:
+        """!
+        @brief Deterministic routing rules, checked in order.
+        @details unsupported (empty, prompt injection, small talk) -> analytics / analytics+documents
+        -> multi-document (comparison, multi-aspect, comparison cue, several parts) -> graph
+        (relationship cue) -> keyword (exact identifier) -> semantic (conceptual question) -> hybrid.
+        @param question The user's question.
+        @param analysis Optional query analysis; computed here when not given.
+        @return The rule-based decision.
+        """
         q = question.strip()
         terms = content_terms(q)
         if not terms:
@@ -189,6 +236,11 @@ class QueryRouter:
 
     # ---------------------------------------------------------------- LLM
     def _llm_route(self, question: str) -> RouteDecision | None:
+        """!
+        @brief Ask the LLM to classify the question into a Route.
+        @param question The user's question.
+        @return The LLM decision (confidence 0.75), or None on an invalid label, bad JSON or provider error.
+        """
         try:
             data = self.llm.generate_json(
                 [

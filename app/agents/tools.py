@@ -1,9 +1,16 @@
-"""Controlled tool layer for the agent.
+"""!
+@file tools.py
+@brief Controlled tool layer for the agent.
+@details
 
 Every tool has an explicit Pydantic argument schema; arguments are validated before
 execution and every tool is a fixed Python function. There is deliberately no shell,
 SQL or code-execution tool - the agent can only search, inspect and run whitelisted
 analytics.
+
+The argument models below have no docstrings on purpose: their JSON schema is sent to the LLM
+planner as the tool spec, so Doxygen comments are written as ## blocks.
+@author nitya
 """
 
 from __future__ import annotations
@@ -29,6 +36,7 @@ from app.services.retrieval_service import RetrievalService
 
 
 # ---------------------------------------------------------------- schemas
+## @brief Arguments of search_documents: query, retrieval strategy, top_k (1-10) and reranking flag.
 class SearchDocumentsArgs(BaseModel):
     query: str = Field(..., min_length=2, max_length=500)
     strategy: Literal["semantic", "keyword", "hybrid", "graph"] = "hybrid"
@@ -36,31 +44,40 @@ class SearchDocumentsArgs(BaseModel):
     rerank: bool = True
 
 
+## @brief Arguments of search_knowledge_graph: query and hop limit (1-3).
 class SearchGraphArgs(BaseModel):
     query: str = Field(..., min_length=2, max_length=500)
     max_hops: int = Field(2, ge=1, le=3)
 
 
+## @brief Arguments of get_document_metadata: optional case-insensitive name filter.
 class DocumentMetadataArgs(BaseModel):
     name_contains: str | None = Field(None, max_length=200)
 
 
+## @brief Arguments of compare_passages: 2-6 chunk ids.
 class ComparePassagesArgs(BaseModel):
     chunk_ids: list[str] = Field(..., min_length=2, max_length=6)
 
 
+## @brief Arguments of run_analytics: a natural-language question or a structured AnalyticsQuery.
 class RunAnalyticsArgs(BaseModel):
     question: str | None = Field(None, max_length=500)
     query: AnalyticsQuery | None = None
 
 
+## @brief Arguments of get_dataset_info (none).
 class DatasetInfoArgs(BaseModel):
     pass
 
 
 @dataclass
 class ToolContext:
-    """Per-request settings that tools must respect (user filters, retrieval options)."""
+    """!
+    @brief Per-request settings that tools must respect (user filters, retrieval options).
+    @par Fields
+    - top_k: When set, overrides the tool's own top_k argument.
+    """
 
     search_filter: SearchFilter | None = None
     use_reranker: bool = True
@@ -70,6 +87,15 @@ class ToolContext:
 
 @dataclass
 class ToolResult:
+    """!
+    @brief Outcome of one tool call.
+    @par Fields
+    - ok: False when the tool is unknown, the arguments are invalid or the tool failed; summary holds the reason.
+    - summary: One-line observation, also fed back to the LLM planner.
+    - arguments: Validated arguments (as JSON), recorded in the trace.
+    - evidence: Retrieved passages the tool produced.
+    """
+
     tool: str
     ok: bool
     summary: str
@@ -81,6 +107,10 @@ class ToolResult:
     duration_ms: float = 0.0
 
     def trace(self) -> dict:
+        """!
+        @brief Compact trace entry for the UI and API.
+        @return Dict with tool, ok, arguments, summary and duration_ms.
+        """
         return {
             "tool": self.tool,
             "ok": self.ok,
@@ -92,39 +122,67 @@ class ToolResult:
 
 @dataclass
 class Tool:
+    """!
+    @brief A named tool: description, Pydantic argument model and the function that runs it.
+    """
+
     name: str
     description: str
     args_model: type[BaseModel]
     func: Callable[[BaseModel, ToolContext], ToolResult]
 
     def spec(self) -> dict:
+        """!
+        @brief Tool spec in function-calling format.
+        @return Dict with name, description and the argument JSON schema as parameters.
+        """
         return {"name": self.name, "description": self.description, "parameters": self.args_model.model_json_schema()}
 
 
 class ToolRegistry:
-    """The only tools the agent can call: ``execute`` validates arguments against each tool's schema first."""
+    """! @brief The only tools the agent can call: ``execute`` validates arguments against each tool's schema first."""
 
     def __init__(self) -> None:
+        """! @brief Create an empty registry."""
         self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
+        """!
+        @brief Add a tool (replaces an existing tool with the same name).
+        @param tool The tool.
+        """
         self._tools[tool.name] = tool
 
     @property
     def names(self) -> list[str]:
+        """! @brief Names of the registered tools, in registration order."""
         return list(self._tools)
 
     def specs(self) -> list[dict]:
+        """!
+        @brief Specs of all tools.
+        @return One spec() dict per tool.
+        """
         return [tool.spec() for tool in self._tools.values()]
 
     def describe(self) -> str:
+        """!
+        @brief Plain-text tool list for the LLM planner prompt.
+        @return One line per tool: name, description and argument properties as JSON.
+        """
         return "\n".join(
             f"- {t.name}: {t.description} | {json.dumps(t.args_model.model_json_schema().get('properties', {}))}"
             for t in self._tools.values()
         )
 
     def execute(self, name: str, arguments: dict | None, context: ToolContext | None = None) -> ToolResult:
-        """Validate and run a tool. Never raises: failures are returned as ``ok=False`` results."""
+        """!
+        @brief Validate and run a tool. Never raises: failures are returned as ``ok=False`` results.
+        @param name Tool name.
+        @param arguments Raw arguments, validated against the tool's argument model.
+        @param context Per-request tool context; defaults to an empty ToolContext.
+        @return The tool result with validated arguments and duration filled in.
+        """
         started = time.perf_counter()
         tool = self._tools.get(name)
         if tool is None:
@@ -155,9 +213,26 @@ def build_tool_registry(
     analytics: AnalyticsService,
     graph_max_hops: int = 2,
 ) -> ToolRegistry:
+    """!
+    @brief Build the registry with the six agent tools, bound to the given services.
+    @details Tools: search_documents, search_knowledge_graph, get_document_metadata, compare_passages,
+    run_analytics, get_dataset_info.
+    @param retrieval Retrieval service used by search_documents.
+    @param graph Graph retriever used by search_knowledge_graph.
+    @param documents Document repository used for metadata and passage lookup.
+    @param analytics Analytics service used by run_analytics and get_dataset_info.
+    @param graph_max_hops Configured hop limit; the graph tool allows at most one hop more.
+    @return The populated registry.
+    """
     registry = ToolRegistry()
 
     def search_documents(args: SearchDocumentsArgs, ctx: ToolContext) -> ToolResult:
+        """!
+        @brief Search passages; the context's top_k, candidate_k, reranker switch and filters take precedence.
+        @param args Validated arguments.
+        @param ctx Per-request tool context.
+        @return Result with the passages as evidence and a summary of the documents found.
+        """
         outcome = retrieval.search(
             args.query,
             args.strategy,
@@ -177,6 +252,12 @@ def build_tool_registry(
         )
 
     def search_graph(args: SearchGraphArgs, ctx: ToolContext) -> ToolResult:
+        """!
+        @brief Multi-hop knowledge graph search.
+        @param args Validated arguments; max_hops is capped at graph_max_hops + 1.
+        @param ctx Per-request tool context.
+        @return Result with facts, entities, paths and supporting passages.
+        """
         result = graph.search(
             args.query, max_hops=min(args.max_hops, graph_max_hops + 1), search_filter=ctx.search_filter
         )
@@ -191,6 +272,12 @@ def build_tool_registry(
         )
 
     def document_metadata(args: DocumentMetadataArgs, _: ToolContext) -> ToolResult:
+        """!
+        @brief List indexed documents, optionally filtered by name.
+        @param args Validated arguments.
+        @param _ Tool context (unused).
+        @return Result with the matching documents in data["documents"].
+        """
         rows = documents.list_documents()
         if args.name_contains:
             rows = [r for r in rows if args.name_contains.lower() in r.name.lower()]
@@ -200,6 +287,12 @@ def build_tool_registry(
         )
 
     def compare_passages(args: ComparePassagesArgs, _: ToolContext) -> ToolResult:
+        """!
+        @brief Compare passages by shared terms, unique terms and numbers.
+        @param args Validated arguments.
+        @param _ Tool context (unused).
+        @return Result with shared terms and per-passage unique terms/numbers; fails with fewer than two existing chunks.
+        """
         chunks = documents.get_chunks(args.chunk_ids)
         if len(chunks) < 2:
             return ToolResult("compare_passages", False, "Need at least two existing chunk IDs to compare.")
@@ -224,6 +317,12 @@ def build_tool_registry(
         )
 
     def run_analytics(args: RunAnalyticsArgs, _: ToolContext) -> ToolResult:
+        """!
+        @brief Run a validated calculation; a structured query wins over a question.
+        @param args Validated arguments.
+        @param _ Tool context (unused).
+        @return Result with the AnalyticsResult; fails when neither question nor query is given.
+        """
         if args.query is not None:
             result = analytics.run(args.query)
         elif args.question:
@@ -233,6 +332,12 @@ def build_tool_registry(
         return ToolResult("run_analytics", True, result.summary, data=result.to_dict(), analytics=result)
 
     def dataset_info(_: DatasetInfoArgs, __: ToolContext) -> ToolResult:
+        """!
+        @brief Describe the structured dataset.
+        @param _ Validated (empty) arguments.
+        @param __ Tool context (unused).
+        @return Result with the dataset info as data.
+        """
         info = analytics.dataset_info()
         return ToolResult(
             "get_dataset_info",

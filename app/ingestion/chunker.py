@@ -1,5 +1,7 @@
-"""Structure-aware recursive chunker.
-
+"""!
+@file chunker.py
+@brief Structure-aware recursive chunker.
+@details
 Strategy (in priority order):
 1. Split each page into sections at headings (Markdown ``#`` headings, or heading-like
    lines in plain text/PDF). Chunks never cross page or section boundaries, which keeps
@@ -8,6 +10,7 @@ Strategy (in priority order):
 3. Paragraphs that are too long are split into sentences, and over-long sentences into words.
 4. Consecutive chunks inside a section share ``chunk_overlap`` characters of trailing
    sentences so that facts spanning a boundary remain retrievable.
+@author nitya
 """
 
 from __future__ import annotations
@@ -24,6 +27,12 @@ _MIN_CHUNK_CHARS = 25
 
 @dataclass
 class ChunkDraft:
+    """!
+    @brief A chunk produced by the chunker, before it gets an id and is stored.
+    @par Fields
+    - section: Heading path of the section the chunk came from (e.g. "Setup > Install"), or None.
+    """
+
     text: str
     page_number: int | None
     section: str | None
@@ -31,13 +40,29 @@ class ChunkDraft:
 
 @dataclass
 class _Section:
+    """!
+    @brief A run of text under one heading on one page.
+    @par Fields
+    - title: Full heading path joined with " > ", or None before the first heading.
+    """
+
     title: str | None
     body: str
     page_number: int | None
 
 
 class TextChunker:
+    """!
+    @brief Splits cleaned pages into section-aware, size-bounded chunks with overlap.
+    """
+
     def __init__(self, chunk_size: int = 900, chunk_overlap: int = 150) -> None:
+        """!
+        @brief Configure chunk size and overlap.
+        @param chunk_size Maximum chunk length in characters.
+        @param chunk_overlap Characters of trailing sentences repeated at the start of the next chunk.
+        @throws ValueError If chunk_overlap is not smaller than chunk_size.
+        """
         if chunk_overlap >= chunk_size:
             raise ValueError("chunk_overlap must be smaller than chunk_size")
         self.chunk_size = chunk_size
@@ -45,6 +70,12 @@ class TextChunker:
 
     # ------------------------------------------------------------------ API
     def chunk(self, pages: list[PageText], document_type: str) -> list[ChunkDraft]:
+        """!
+        @brief Chunk a whole document.
+        @param pages Cleaned page texts of the document.
+        @param document_type Document type; "markdown" restricts heading detection to ``#`` headings.
+        @return Chunk drafts in document order; chunks shorter than _MIN_CHUNK_CHARS are dropped.
+        """
         drafts: list[ChunkDraft] = []
         for section in self._sections(pages, markdown=document_type == "markdown"):
             for text in self._split_section(section.body):
@@ -54,6 +85,14 @@ class TextChunker:
 
     # ------------------------------------------------------------ sections
     def _sections(self, pages: list[PageText], markdown: bool) -> list[_Section]:
+        """!
+        @brief Split pages into sections at headings.
+        @details The heading path carries over across pages, so a section that continues on the next
+        page keeps its title, but a new _Section is started per page so page numbers stay exact.
+        @param pages Page texts to split.
+        @param markdown True to only accept Markdown ``#`` headings.
+        @return Non-empty sections in document order.
+        """
         sections: list[_Section] = []
         heading_path: list[tuple[int, str]] = []
         for page in pages:
@@ -77,6 +116,15 @@ class TextChunker:
 
     @staticmethod
     def _heading(line: str, lines: list[str], index: int, markdown: bool) -> tuple[int, str] | None:
+        """!
+        @brief Decide whether a line is a heading.
+        @param line The line to test.
+        @param lines All lines of the page (used to look at neighbouring lines).
+        @param index Position of the line in lines.
+        @param markdown True to accept only Markdown ``#`` headings.
+        @return (level, title) for a heading, otherwise None. Heuristic plain-text headings get
+        level 2, and UPPER CASE titles are converted to Title Case.
+        """
         stripped = line.strip()
         if match := _MD_HEADING.match(stripped):
             return len(match.group(1)), match.group(2).strip()
@@ -103,6 +151,11 @@ class TextChunker:
 
     # ------------------------------------------------------------- packing
     def _split_section(self, body: str) -> list[str]:
+        """!
+        @brief Split a section body into paragraph units and pack them into chunks.
+        @param body Section text; paragraphs are separated by blank lines.
+        @return Chunk texts for this section.
+        """
         units: list[str] = []
         for paragraph in re.split(r"\n\s*\n", body):
             paragraph = paragraph.strip()
@@ -115,6 +168,11 @@ class TextChunker:
         return self._pack(units)
 
     def _split_long(self, paragraph: str) -> list[str]:
+        """!
+        @brief Break an over-long paragraph into sentences, and over-long sentences into word runs.
+        @param paragraph Paragraph longer than chunk_size.
+        @return Pieces that each fit within chunk_size (a single word longer than that is kept whole).
+        """
         pieces: list[str] = []
         for sentence in split_sentences(paragraph):
             if len(sentence) <= self.chunk_size:
@@ -132,6 +190,12 @@ class TextChunker:
         return pieces
 
     def _pack(self, units: list[str]) -> list[str]:
+        """!
+        @brief Greedily pack units into chunks of at most chunk_size, joined by blank lines.
+        @details When a chunk is closed, the next one starts with the overlap tail of the closed one.
+        @param units Paragraphs or pieces, each at most chunk_size long.
+        @return Chunk texts.
+        """
         chunks: list[str] = []
         current: list[str] = []
         length = 0
@@ -150,7 +214,11 @@ class TextChunker:
         return chunks
 
     def _overlap_tail(self, units: list[str]) -> str:
-        """Trailing whole sentences of the previous chunk, up to ``chunk_overlap`` characters."""
+        """!
+        @brief Trailing whole sentences of the previous chunk, up to ``chunk_overlap`` characters.
+        @param units Units of the chunk that was just closed.
+        @return The overlap text, or "" when overlap is disabled or the last sentence is too long.
+        """
         if self.chunk_overlap <= 0:
             return ""
         sentences = split_sentences("\n\n".join(units))
@@ -165,4 +233,9 @@ class TextChunker:
 
 
 def _join_path(path: list[tuple[int, str]]) -> str | None:
+    """!
+    @brief Join a heading path into a section title.
+    @param path (level, title) pairs from outermost to innermost heading.
+    @return Titles joined with " > ", or None for an empty path.
+    """
     return " > ".join(title for _, title in path) if path else None

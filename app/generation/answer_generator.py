@@ -1,13 +1,16 @@
-"""Grounded answer generation with citations.
-
+"""!
+@file answer_generator.py
+@brief Grounded answer generation with citations.
+@details
 Two generation modes share one post-processing path (sanitise -> validate -> cite):
 
-* **LLM mode** - the configured provider receives the evidence-grounded prompt.
-* **Extractive mode** - used when no LLM is configured or the LLM call fails. The answer
+- **LLM mode** - the configured provider receives the evidence-grounded prompt.
+- **Extractive mode** - used when no LLM is configured or the LLM call fails. The answer
   is assembled from the source sentences that best match the question, each cited. It
   cannot synthesise, but it never states anything that is not in the sources. Comparison,
   multi-part and summary questions are answered in sections (one per item, part or theme),
   and parts without evidence are stated as limitations.
+@author nitya
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ _CITATION_MARKERS = re.compile(r"\s*\[\s*A?\d+(?:\s*[,;]\s*A?\d+)*\s*\]")
 _IDENTIFIER_TERM = re.compile(r"[\d_]|-")
 _PRONOUN_START = re.compile(r"^(?:it|its|this|that|these|those|they|their|such|both|either)\b", re.IGNORECASE)
 
+## Limitations shown to the user next to an extractive answer.
 EXTRACTIVE_LIMITATIONS = [
     "Answers quote the most relevant source sentences; nothing is paraphrased or synthesised.",
     "Comparisons are grouped by item rather than written as a table, and only differences the sources "
@@ -57,7 +61,13 @@ EXTRACTIVE_LIMITATIONS = [
 
 
 def generation_info(generator: str, notice: str | None = None) -> dict:
-    """User-facing description of how the answer text was produced."""
+    """!
+    @brief User-facing description of how the answer text was produced.
+    @param generator Generator label: ``"extractive"``, ``"analytics_engine"``, ``"evidence_gate"``, ``"router"``
+           or an LLM label.
+    @param notice Optional notice to show with the answer (e.g. why the LLM was not used).
+    @return Dict with ``mode``, ``label``, ``description``, ``limitations`` and ``notice``.
+    """
     if generator == "extractive":
         return {
             "mode": "extractive",
@@ -91,6 +101,7 @@ def generation_info(generator: str, notice: str | None = None) -> dict:
     }
 
 
+## Sentences that continue the previous one ("This means ...", "therefore") and need it for context.
 _CONTINUATION = re.compile(
     r"^(?:it|this|that|these|those|they|such|so|thus|hence|as a result)\b|"
     r"^(?:if|when|once|unless|otherwise)\s+(?:the|this|that|these|those|it|they)\b|"
@@ -101,6 +112,15 @@ _CONTINUATION = re.compile(
 
 @dataclass
 class Citation:
+    """!
+    @brief One cited source passage attached to an answer.
+    @par Fields
+    - marker: Citation number as it appears in the answer, e.g. ``"2"`` for ``[2]``.
+    - excerpt: The source sentence that best matches the claims citing this passage.
+    - score: Retrieval score of the passage (rounded to 4 decimals).
+    - claims: Answer claims that cite this passage.
+    """
+
     marker: str
     chunk_id: str
     document_id: str
@@ -112,11 +132,20 @@ class Citation:
     claims: list[str] = field(default_factory=list)  # answer claims that cite this passage
 
     def to_dict(self) -> dict:
+        """! @brief The citation as a plain dict."""
         return asdict(self)
 
 
 @dataclass
 class GeneratedAnswer:
+    """!
+    @brief The final answer with its citations and validation result.
+    @par Fields
+    - generator: How the answer was produced (LLM label, ``"extractive"``, ``"evidence_gate"``, ...).
+    - insufficient_evidence: True when the answer is a refusal or was rejected by the validator.
+    - notice: Optional message for the user, e.g. that the LLM failed and extractive mode was used.
+    """
+
     answer: str
     generator: str
     citations: list[Citation] = field(default_factory=list)
@@ -126,17 +155,27 @@ class GeneratedAnswer:
 
 
 class AnswerGenerator:
-    """Writes the cited answer with the LLM if one is configured, otherwise extractively; ``generate`` / ``stream``."""
+    """!
+    @brief Writes the cited answer with the LLM if one is configured, otherwise extractively.
+    @details Entry points are generate() and stream().
+    """
 
     def __init__(
         self, llm: LLMProvider | None, validator: AnswerValidator, sentence_scorer: SentenceScorer | None = None
     ) -> None:
+        """!
+        @brief Create the generator.
+        @param llm The LLM provider, or None for extractive mode only.
+        @param validator Validator used to sanitise and check every answer.
+        @param sentence_scorer Optional cross-encoder used to rank source sentences in extractive mode.
+        """
         self.llm = llm
         self.validator = validator
         self.sentence_scorer = sentence_scorer
 
     @property
     def generator_label(self) -> str:
+        """! @brief The LLM label, or ``"extractive"`` when no LLM is configured."""
         return self.llm.label if self.llm else "extractive"
 
     # ------------------------------------------------------------ public
@@ -152,6 +191,19 @@ class AnswerGenerator:
         analysis: QueryAnalysis | None = None,
         coverage: CoverageReport | None = None,
     ) -> GeneratedAnswer:
+        """!
+        @brief Generate a validated, cited answer.
+        @details Falls back to the extractive answer when no LLM is configured or the LLM call fails.
+        @param question The user's question.
+        @param contexts Retrieved passages, numbered [1], [2], ... in the prompt.
+        @param history Previous conversation turns.
+        @param graph_facts Knowledge-graph facts for the prompt and graph-path lines.
+        @param analytics Analytics results, cited as [A1], [A2], ...
+        @param focus_questions Sub-questions of a multi-part question (extractive mode selects sentences per part).
+        @param analysis Query analysis (answer type, aspects, premise).
+        @param coverage Per-aspect evidence coverage; uncovered aspects are reported as gaps.
+        @return The generated answer.
+        """
         analytics = analytics or []
         if not contexts and not analytics:
             return self.insufficient(question)
@@ -187,7 +239,19 @@ class AnswerGenerator:
         analysis: QueryAnalysis | None = None,
         coverage: CoverageReport | None = None,
     ) -> Iterator[str | GeneratedAnswer]:
-        """Yield text tokens, then a final :class:`GeneratedAnswer` (validated)."""
+        """!
+        @brief Stream the answer: yield text tokens, then a final validated GeneratedAnswer.
+        @details If the LLM stream fails part way, a blank line is yielded and the extractive answer follows.
+        @param question The user's question.
+        @param contexts Retrieved passages.
+        @param history Previous conversation turns.
+        @param graph_facts Knowledge-graph facts.
+        @param analytics Analytics results.
+        @param focus_questions Sub-questions of a multi-part question.
+        @param analysis Query analysis.
+        @param coverage Per-aspect evidence coverage.
+        @return An iterator of text tokens followed by one GeneratedAnswer.
+        """
         analytics = analytics or []
         if not contexts and not analytics:
             result = self.insufficient(question)
@@ -226,6 +290,12 @@ class AnswerGenerator:
         yield self.finalize(raw, contexts, analytics, "extractive", notice)
 
     def insufficient(self, question: str, reason: str | None = None) -> GeneratedAnswer:
+        """!
+        @brief Build the "insufficient evidence" refusal.
+        @param question The user's question (not used in the message).
+        @param reason Optional reason appended in parentheses.
+        @return A refusal answer from the ``evidence_gate`` generator.
+        """
         answer = INSUFFICIENT_EVIDENCE_MESSAGE
         if reason:
             answer += f" ({reason})"
@@ -242,6 +312,15 @@ class AnswerGenerator:
         generator: str,
         notice: str | None,
     ) -> GeneratedAnswer:
+        """!
+        @brief Sanitise, validate and cite a raw answer.
+        @param raw The raw answer text from the LLM or the extractive composer.
+        @param contexts Retrieved passages (to check citation numbers and build citations).
+        @param analytics Analytics results (their text counts as evidence for [A#] claims).
+        @param generator Generator label stored on the answer.
+        @param notice Optional notice for the user.
+        @return The final answer; a rejection message when the validator rejects it.
+        """
         analytics_texts = [f"{a.summary}\n{a.calculation}\n{a.table_text()}" for a in analytics]
         answer, invalid = self.validator.sanitize(raw.strip(), len(contexts), len(analytics))
         report = self.validator.validate(answer, contexts, analytics_texts, invalid)
@@ -254,10 +333,14 @@ class AnswerGenerator:
 
 
 def build_citations(answer: str, contexts: list[RetrievedChunk]) -> list[Citation]:
-    """Citations for the passages actually referenced in the answer (never fabricated).
-
-    Each citation lists the claims that cite it, and its excerpt is the source sentence that
+    """!
+    @brief Citations for the passages actually referenced in the answer (never fabricated).
+    @details Each citation lists the claims that cite it, and its excerpt is the source sentence that
     best matches those claims, so every claim can be traced to a sentence in a document.
+    Markers outside 1..len(contexts) are ignored.
+    @param answer The sanitised answer text.
+    @param contexts Retrieved passages in prompt order.
+    @return Citations sorted by marker number.
     """
     citations: list[Citation] = []
     answer_terms = set(content_terms(answer))
@@ -289,7 +372,13 @@ def build_citations(answer: str, contexts: list[RetrievedChunk]) -> list[Citatio
 
 
 def best_excerpt(text: str, terms: set[str], max_chars: int = 320) -> str:
-    """The sentence of ``text`` that shares the most terms with the claims citing it."""
+    """!
+    @brief The sentence of ``text`` that shares the most terms with the claims citing it.
+    @param text The passage text.
+    @param terms Content terms of the claims citing the passage.
+    @param max_chars Excerpt length limit; longer sentences are cut and end with an ellipsis.
+    @return The best sentence (or the start of the text when it has no sentences).
+    """
     sentences = _answer_sentences(text) or split_sentences(_MD_INLINE.sub("", text))
     if not sentences:
         return text[:max_chars]
@@ -298,7 +387,11 @@ def best_excerpt(text: str, terms: set[str], max_chars: int = 320) -> str:
 
 
 def _table_sentences(block: str) -> str:
-    """Markdown table rows as standalone sentences: 'tuple (type) - Mutable: No; Ordered: Yes.'"""
+    """!
+    @brief Markdown table rows as standalone sentences: 'tuple (type) - Mutable: No; Ordered: Yes.'
+    @param block A Markdown table block.
+    @return The sentences, separated and surrounded by blank lines so they split as paragraphs.
+    """
     rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in block.strip().splitlines()]
     header: list[str] | None = None
     if len(rows) >= 2 and _TABLE_SEPARATOR.match(block.strip().splitlines()[1]):
@@ -316,7 +409,13 @@ def _table_sentences(block: str) -> str:
 
 
 def _answer_sentences(text: str) -> list[str]:
-    """Clean, self-contained sentences from a chunk (no headings, FAQ questions or dangling intros)."""
+    """!
+    @brief Clean, self-contained sentences from a chunk (no headings, FAQ questions or dangling intros).
+    @details Tables become sentences, an intro ending in ':' is joined with what follows, and list items
+    after it are merged into one sentence.
+    @param text The chunk text.
+    @return The quotable sentences.
+    """
     text = _MD_INLINE.sub("", text)
     text = _TABLE_BLOCK.sub(lambda m: _table_sentences(m.group(0)), text)
     text = re.sub(r"^#{1,6}\s+.*$", "", text, flags=re.MULTILINE)
@@ -342,13 +441,21 @@ def _answer_sentences(text: str) -> list[str]:
     return [s for s in sentences if not s.endswith(":")]
 
 
+## Cross-encoder style scorer: ``(question, sentences) -> one relevance score per sentence``.
 SentenceScorer = Callable[[str, list[str]], list[float]]
 
 
 def _candidates(
     contexts: list[RetrievedChunk], must_match: set[str] | None = None
 ) -> tuple[list[tuple[int, int, str]], dict[tuple[int, int], str], dict[int, list[str]]]:
-    """Quotable sentences of every passage, with the text used to score each one."""
+    """!
+    @brief Quotable sentences of every passage, with the text used to score each one.
+    @details Sentences with fewer than 3 content terms or under 25 characters are skipped.
+    @param contexts Retrieved passages (numbered from 1).
+    @param must_match If given, keep only sentences containing at least one of these terms.
+    @return ``(candidates, scoring_texts, sentences_by_ctx)``: candidates as (passage number, position,
+            sentence), the scoring text per (passage, position), and all sentences per passage.
+    """
     candidates: list[tuple[int, int, str]] = []
     # Scoring text adds the section heading so "The target is 55%." keeps its subject, and the
     # previous sentence for continuations ("The job therefore ...") that only make sense after it.
@@ -368,6 +475,12 @@ def _candidates(
 
 
 def _cited(sentence: str, ctx_index: int) -> str:
+    """!
+    @brief Append a citation marker, adding a full stop if the sentence has no end punctuation.
+    @param sentence The source sentence.
+    @param ctx_index Passage number to cite.
+    @return ``"<sentence> [n]"``.
+    """
     sentence = sentence.rstrip()
     if sentence[-1] not in ".!?":
         sentence += "."
@@ -385,11 +498,21 @@ def extractive_answer(
     analysis: QueryAnalysis | None = None,
     coverage: CoverageReport | None = None,
 ) -> str:
-    """Compose an answer from the most question-relevant source sentences, each cited.
-
-    Sentences are ranked by a cross-encoder (``scorer``) when available, otherwise by
+    """!
+    @brief Compose an answer from the most question-relevant source sentences, each cited.
+    @details Sentences are ranked by a cross-encoder (``scorer``) when available, otherwise by
     query-term overlap; a small prior favours higher-ranked passages. Comparison,
     multi-part and summary questions get one section per item, part or theme.
+    @param question The user's question.
+    @param contexts Retrieved passages.
+    @param analytics Analytics results, listed first and cited as [A#].
+    @param graph_facts Knowledge-graph facts, added as cited path lines.
+    @param scorer Optional cross-encoder sentence scorer.
+    @param max_sentences Number of sentences to quote (per-part budget is derived from it).
+    @param focus_questions Sub-questions; sentences are selected per part so every part is covered.
+    @param analysis Query analysis; multi-aspect and summary questions use the sectioned layout.
+    @param coverage Per-aspect evidence coverage.
+    @return The answer text, or the insufficient-evidence message when nothing qualifies.
     """
     if analysis is not None and (analysis.multi_aspect or analysis.answer_type == "summarization"):
         return _structured_answer(question, contexts, analytics or [], graph_facts or [], scorer, analysis, coverage)
@@ -434,7 +557,17 @@ def _structured_answer(
     analysis: QueryAnalysis,
     coverage: CoverageReport | None,
 ) -> str:
-    """Sections per compared item / question part / summary theme, each claim cited."""
+    """!
+    @brief Sections per compared item / question part / summary theme, each claim cited.
+    @param question The user's question.
+    @param contexts Retrieved passages.
+    @param analytics Analytics results (listed in the first block).
+    @param graph_facts Knowledge-graph facts.
+    @param scorer Optional cross-encoder sentence scorer.
+    @param analysis Query analysis with the aspects (subjects and parts).
+    @param coverage Per-aspect evidence coverage; missing aspects are listed as not covered.
+    @return The Markdown answer, or the insufficient-evidence message when no section has sentences.
+    """
     candidates, scoring_texts, _ = _candidates(contexts)
     terms_of = {(c, p): term_set(f"{scoring_texts[(c, p)]} {s}") for c, p, s in candidates}
     by_position = {(c, p): (c, p, s) for c, p, s in candidates}
@@ -444,6 +577,15 @@ def _structured_answer(
     missing = set(coverage.missing) if checked else set()
 
     def pick(focus: str, pool: list[tuple[int, int, str]], limit: int, head: str | None = None, aspect=None):
+        """!
+        @brief Choose up to ``limit`` unused sentences for one section.
+        @param focus Text the sentences are ranked against.
+        @param pool Candidate sentences for this section.
+        @param limit Number of sentences to select (pronoun followers may add more).
+        @param head Term the sentences should contain (the item's head noun), if any.
+        @param aspect The aspect being answered, used to narrow the pool to matching sentences.
+        @return The chosen sentences in document order.
+        """
         pool = [c for c in pool if (c[0], c[1]) not in used]
         # Sentences opening with a pronoun ("It is high only when ...") are unclear on their own.
         pool = [c for c in pool if not _PRONOUN_START.match(c[2])] or pool
@@ -465,6 +607,11 @@ def _structured_answer(
         return sorted(chosen, key=lambda item: (item[0], item[1]))
 
     def in_evidence(label: str) -> list[tuple[int, int, str]]:
+        """!
+        @brief Candidates from the passages the coverage check found for an aspect.
+        @param label The aspect label.
+        @return Those candidates, or all candidates when coverage has no passages for the label.
+        """
         allowed = markers.get(label)
         return [c for c in candidates if c[0] in allowed] if allowed else candidates
 
@@ -481,6 +628,11 @@ def _structured_answer(
     premise = analysis.premise or ""
 
     def part_focus(aspect) -> str:
+        """!
+        @brief The text to rank sentences against for a question part (premise removed unless it refers back).
+        @param aspect The question part.
+        @return The focus query.
+        """
         if not premise or refers_back(aspect.label):
             return aspect.query
         return aspect.query.removeprefix(premise).strip()
@@ -537,7 +689,17 @@ def _summary_sections(
     max_sentences: int = 7,
     per_passage: int = 2,
 ) -> list[tuple[str, list[tuple[int, int, str]]]]:
-    """A broad summary: the most relevant sentences across passages, grouped by source section."""
+    """!
+    @brief A broad summary: the most relevant sentences across passages, grouped by source section.
+    @param question The user's question.
+    @param candidates Candidate sentences from _candidates().
+    @param scorer Optional cross-encoder sentence scorer.
+    @param scoring_texts Scoring text per (passage, position).
+    @param contexts Retrieved passages (for section and document names).
+    @param max_sentences Total number of sentences.
+    @param per_passage Maximum sentences taken from one passage.
+    @return ``(section label, sentences)`` pairs in document order.
+    """
     ranked = _select_sentences(question, candidates, scorer, len(candidates), scoring_texts, margin=6.0)
     chosen: list[tuple[int, int, str]] = []
     per_ctx: dict[int, int] = {}
@@ -564,7 +726,21 @@ def _select_sentences(
     margin: float | None = None,
     extra_terms: set[str] | None = None,
 ) -> list[tuple[int, int, str]]:
-    # ``extra_terms``: item names that are stopwords for overlap scoring ("list") but still distinctive.
+    """!
+    @brief Rank candidate sentences against a question and keep the best, non-duplicate ones.
+    @details Uses the cross-encoder when available (scores above -2.0, plus a small prior for higher-ranked
+    passages); otherwise query-term overlap. Sentences scoring more than ``margin`` below the best are dropped,
+    and sentences sharing over 70% of their terms with an already chosen one are skipped.
+    @param question Text to rank against.
+    @param candidates Candidate sentences as (passage number, position, sentence).
+    @param scorer Optional cross-encoder; on failure the lexical overlap is used.
+    @param limit Maximum number of sentences to return.
+    @param scoring_texts Text to score per (passage, position); defaults to the sentence itself.
+    @param margin Allowed score gap to the best sentence; defaults to 4.0 (cross-encoder) or half the best
+           overlap score.
+    @param extra_terms Item names that are stopwords for overlap scoring ("list") but still distinctive.
+    @return The selected sentences in score order.
+    """
     query_terms = set(content_terms(question)) | (extra_terms or set())
     texts = scoring_texts or {}
     scoring_texts = [texts.get((ctx, pos), sent) for ctx, pos, sent in candidates]
@@ -613,7 +789,14 @@ def _select_sentences(
 
 
 def _graph_path_lines(facts: list[GraphFact], contexts: list[RetrievedChunk], max_paths: int = 2) -> list[str]:
-    """Describe knowledge-graph paths linking the query entities, each cited to the passages it came from."""
+    """!
+    @brief Describe knowledge-graph paths linking the query entities, each cited to the passages it came from.
+    @details ``co_occurs_with`` facts are skipped, and a path is only stated when every step has a citable passage.
+    @param facts Graph facts with their path ids and hops.
+    @param contexts Retrieved passages (to map chunk ids to citation numbers).
+    @param max_paths Maximum number of path lines.
+    @return One "Knowledge-graph connection: ..." line per path.
+    """
     index = {c.chunk_id: i for i, c in enumerate(contexts, 1)}
     by_path: dict[int, list[GraphFact]] = {}
     for fact in facts:
@@ -636,7 +819,11 @@ def _graph_path_lines(facts: list[GraphFact], contexts: list[RetrievedChunk], ma
 
 
 def _chain_order(steps: list[GraphFact]) -> list[GraphFact]:
-    """Order path facts so each target is the next source when they form a directed chain."""
+    """!
+    @brief Order path facts so each target is the next source when they form a directed chain.
+    @param steps The facts of one path.
+    @return The chained order, or ``steps`` unchanged when they do not form a single chain.
+    """
     targets = {f.target for f in steps}
     starts = [f for f in steps if f.source not in targets]
     if len(starts) != 1:

@@ -1,4 +1,8 @@
-"""Claim-level validation, faithfulness vs completeness and structured extractive answers."""
+"""!
+@file test_answer_structure.py
+@brief Unit tests for claim-level validation, faithfulness vs completeness and structured extractive answers.
+@author nitya
+"""
 
 from __future__ import annotations
 
@@ -20,10 +24,24 @@ TUPLE_TEXT = (
 
 
 def _ctx(text: str, chunk_id: str, name: str) -> RetrievedChunk:
+    """!
+    @brief Wrap text in a retrieved chunk with score 1.0.
+    @param text Chunk text.
+    @param chunk_id Chunk id.
+    @param name Document name, also used as document id.
+    @return The retrieved chunk.
+    """
     return RetrievedChunk(chunk=make_chunk(text, chunk_id=chunk_id, document_id=name, name=name), score=1.0)
 
 
 def _coverage(analysis, contexts, covered: dict[str, list[int]]) -> CoverageReport:
+    """!
+    @brief Build a coverage report with chosen evidence per aspect.
+    @param analysis Query analysis whose aspects are covered.
+    @param contexts Retrieved contexts.
+    @param covered Aspect label -> 1-based context numbers that cover it.
+    @return The coverage report.
+    """
     evidence = [AspectEvidence(a, [(contexts[m - 1], 5.0) for m in covered.get(a.label, [])]) for a in analysis.aspects]
     from app.retrieval.coverage import CoverageChecker
 
@@ -32,6 +50,10 @@ def _coverage(analysis, contexts, covered: dict[str, list[int]]) -> CoverageRepo
 
 # ----------------------------------------------------------------- claims
 def test_split_claims_tables_headings_and_citation_fragments():
+    """!
+    @brief Claims are split per sentence and per table cell, with headings/columns as sections
+    and trailing citations kept.
+    """
     answer = (
         "### Mutability [1]\n"
         "Lists can change.\n\n"
@@ -58,6 +80,7 @@ def test_split_claims_tables_headings_and_citation_fragments():
 
 
 def test_table_answer_is_checked_per_row():
+    """! @brief A table answer is validated cell by cell and every supported cell counts."""
     contexts = [_ctx(LIST_TEXT, "c1", "list.md"), _ctx(TUPLE_TEXT, "c2", "tuple.md")]
     answer = (
         "| Aspect | list | tuple |\n|---|---|---|\n"
@@ -77,6 +100,7 @@ def test_table_answer_is_checked_per_row():
 
 
 def test_heading_citation_is_inherited_by_claims_below():
+    """! @brief A citation on a heading is inherited by the uncited claims under it."""
     contexts = [_ctx(LIST_TEXT, "c1", "list.md")]
     report = AnswerValidator().validate("**Python list** [1]\n- A Python list is a mutable ordered sequence.", contexts)
     check = report.claims[0]
@@ -85,6 +109,7 @@ def test_heading_citation_is_inherited_by_claims_below():
 
 
 def test_unsupported_claim_lowers_faithfulness():
+    """! @brief An unsupported claim brings faithfulness below 1.0."""
     contexts = [_ctx(LIST_TEXT, "c1", "list.md")]
     report = AnswerValidator().validate(
         "A Python list is a mutable ordered sequence. [1]\n- Lists are stored on the GPU in 512 byte blocks. [1]",
@@ -94,6 +119,7 @@ def test_unsupported_claim_lowers_faithfulness():
 
 
 def test_refusals_have_no_faithfulness_score():
+    """! @brief Refusals get no faithfulness score (None, not calculated)."""
     report = refusal_report().to_dict()
     assert report["faithfulness"] is None and report["faithfulness_calculated"] is False
     validated = AnswerValidator().validate(
@@ -103,6 +129,7 @@ def test_refusals_have_no_faithfulness_score():
 
 
 def test_no_checkable_claims_means_not_calculated():
+    """! @brief An answer with only a heading has no checkable claims, so faithfulness is not calculated."""
     report = AnswerValidator().validate("### Python list [1]", [_ctx(LIST_TEXT, "c1", "list.md")])
     assert report.faithfulness is None
     assert report.to_dict()["faithfulness_calculated"] is False
@@ -110,6 +137,7 @@ def test_no_checkable_claims_means_not_calculated():
 
 # ----------------------------------------------------------- completeness
 def test_completeness_is_separate_from_faithfulness():
+    """! @brief A fully faithful answer that covers one of two subjects scores completeness 0.5."""
     analysis = analyze_question("Compare a Python list and a tuple.")
     contexts = [_ctx(LIST_TEXT, "c1", "list.md"), _ctx(TUPLE_TEXT, "c2", "tuple.md")]
     coverage = _coverage(analysis, contexts, {"Python list": [1], "tuple": [2]})
@@ -122,6 +150,7 @@ def test_completeness_is_separate_from_faithfulness():
 
 
 def test_completeness_credits_claims_under_a_matching_heading():
+    """! @brief Claims under a heading that names an aspect count towards that aspect's completeness."""
     analysis = analyze_question("Summarise the API rate limiting and versioning rules.")
     contexts = [
         _ctx("Each API key may make up to 1,000 requests per minute.", "c1", "api.md"),
@@ -137,6 +166,7 @@ def test_completeness_credits_claims_under_a_matching_heading():
 
 
 def test_single_part_questions_have_no_completeness_score():
+    """! @brief Single-part questions get no completeness score."""
     analysis = analyze_question("What is the default page size?")
     contexts = [_ctx("The default page size is 50.", "c1", "api.md")]
     coverage = _coverage(analysis, contexts, {})
@@ -146,6 +176,7 @@ def test_single_part_questions_have_no_completeness_score():
 
 # ------------------------------------------------------------- extractive
 def test_extractive_comparison_has_a_cited_section_per_item():
+    """! @brief An extractive comparison has one section per subject, every bullet cited."""
     analysis = analyze_question("Compare a Python list and a tuple.")
     contexts = [_ctx(LIST_TEXT, "c1", "list.md"), _ctx(TUPLE_TEXT, "c2", "tuple.md")]
     coverage = _coverage(analysis, contexts, {"Python list": [1], "tuple": [2]})
@@ -157,6 +188,7 @@ def test_extractive_comparison_has_a_cited_section_per_item():
 
 
 def test_extractive_states_the_missing_side():
+    """! @brief An extractive comparison says explicitly which subject the sources do not cover."""
     analysis = analyze_question("Compare a Python list and a Haskell monad.")
     contexts = [_ctx(LIST_TEXT, "c1", "list.md")]
     coverage = _coverage(analysis, contexts, {"Python list": [1]})
@@ -166,6 +198,7 @@ def test_extractive_states_the_missing_side():
 
 
 def test_extractive_converts_table_rows_into_sentences():
+    """! @brief Table rows in a source are quoted as plain sentences, not as markdown table syntax."""
     table = "| Type | Mutable | Ordered |\n|---|---|---|\n| list | Yes | Yes |\n| tuple | No | Yes |"
     contexts = [_ctx(table, "c1", "types.md")]
     answer = extractive_answer("Is a tuple mutable?", contexts)
@@ -174,6 +207,7 @@ def test_extractive_converts_table_rows_into_sentences():
 
 
 def test_generation_info_labels_extractive_mode():
+    """! @brief generation_info labels extractive vs LLM mode and lists limitations."""
     info = generation_info("extractive", None)
     assert info["mode"] == "extractive"
     assert "Extractive" in info["label"]
@@ -182,6 +216,7 @@ def test_generation_info_labels_extractive_mode():
 
 
 def test_bridge_terms_resolve_a_back_reference():
+    """! @brief Bridge terms pull the referenced body (steering committee) from the previous part's evidence."""
     from app.retrieval.coverage import bridge_terms
 
     analysis = analyze_question(

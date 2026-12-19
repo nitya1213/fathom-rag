@@ -37,3 +37,6 @@ docs/interview_guide.md
 Thumbs.db
 .idea/
 .vscode/
+
+# Generated API reference (run doxygen)
+docs/api/

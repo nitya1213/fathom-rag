@@ -1,3 +1,7 @@
+## @file validate_eval_dataset.py
+#  @brief Validate the evaluation dataset against the documents and the structured dataset.
+#  @details The module docstring below is the --help text, so it stays a plain docstring.
+#  @author nitya
 """Validate the evaluation dataset against the documents and the structured dataset.
 
 Checks (exit code 1 if any error):
@@ -44,6 +48,7 @@ from app.evaluation.dataset import (  # noqa: E402
 )
 from app.services.analytics_service import AnalyticsService  # noqa: E402
 
+## Required dataset size and minimum counts checked by validate().
 TOTAL_QUESTIONS = 80
 MIN_MULTI_DOCUMENT = 20
 MIN_MULTI_CHUNK = 10
@@ -52,10 +57,23 @@ MIN_ANALYTICS_QUESTIONS = 10
 
 
 def _close(a: float, b: float, tolerance: float) -> bool:
+    """!
+    @brief Compare two numbers with an absolute tolerance.
+    @param a First value.
+    @param b Second value.
+    @param tolerance Allowed absolute difference.
+    @return True if the values match within the tolerance.
+    """
     return math.isclose(a, b, abs_tol=tolerance, rel_tol=1e-9)
 
 
 def validate(write_chunk_ids: bool = False, write_analytics: bool = False) -> int:
+    """!
+    @brief Run all dataset checks, print a summary with warnings and errors, and optionally write derived fields.
+    @param write_chunk_ids Store relevant_chunk_ids (and the chunk settings) in the evaluation dataset.
+    @param write_analytics Store the reference values as expected values in the analytics questions.
+    @return Exit code: 0 if validation passed, 1 if there were errors.
+    """
     settings = get_settings()
     dataset_path = settings.resolve(settings.evaluation_dataset_path)
     dataset = load_eval_dataset(dataset_path, ROOT)
@@ -241,6 +259,10 @@ def validate(write_chunk_ids: bool = False, write_analytics: bool = False) -> in
 
 
 def main() -> int:
+    """!
+    @brief Parse the arguments and run validate().
+    @return Exit code from validate().
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write-chunk-ids", action="store_true", help="Store relevant_chunk_ids in the dataset")
     parser.add_argument("--write-analytics", action="store_true", help="Store reference analytics values")

@@ -1,8 +1,11 @@
-"""Centralised application configuration.
-
+"""!
+@file config.py
+@brief Centralised application configuration.
+@details
 All settings are read from environment variables (or a `.env` file). Paths are
 resolved relative to the project root unless given as absolute paths, so the
 application never depends on the current working directory.
+@author nitya
 """
 
 from __future__ import annotations
@@ -14,9 +17,13 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+## Absolute path of the repository root; relative paths in Settings are resolved against it.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
+## @brief Typed application settings, loaded from environment variables and `.env`.
+#  @details Grouped into general, storage, ingestion, embeddings, vector store, retrieval, LLM,
+#  orchestration and API sections. Derived paths are exposed as properties.
 class Settings(BaseSettings):
     """Typed application settings."""
 
@@ -96,49 +103,73 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
+        """!
+        @brief CORS origins parsed from the comma-separated cors_origins string.
+        @return List of origins; empty when CORS is disabled.
+        """
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
     def allowed_extensions(self) -> tuple[str, ...]:
+        """!
+        @brief Allowed upload extensions parsed from allowed_extensions_csv.
+        @return Lower-cased extensions including the dot, e.g. (".pdf", ".md").
+        """
         return tuple(ext.strip().lower() for ext in self.allowed_extensions_csv.split(",") if ext.strip())
 
     # --- Derived paths -----------------------------------------------------
     def resolve(self, path: Path) -> Path:
+        """!
+        @brief Resolve a path against the project root unless it is already absolute.
+        @param path Absolute or project-relative path.
+        @return Absolute path.
+        """
         return path if path.is_absolute() else PROJECT_ROOT / path
 
     @property
     def data_path(self) -> Path:
+        """! @brief Absolute data directory."""
         return self.resolve(self.data_dir)
 
     @property
     def upload_path(self) -> Path:
+        """! @brief Directory where uploaded files are stored (default: {DATA_DIR}/uploads)."""
         return self.resolve(self.upload_dir) if self.upload_dir else self.data_path / "uploads"
 
     @property
     def graph_file(self) -> Path:
+        """! @brief Knowledge graph JSON file (default: {DATA_DIR}/graph/knowledge_graph.json)."""
         return self.resolve(self.graph_path) if self.graph_path else self.data_path / "graph" / "knowledge_graph.json"
 
     @property
     def qdrant_storage_path(self) -> Path:
+        """! @brief Storage directory for embedded Qdrant (default: {DATA_DIR}/qdrant)."""
         return self.resolve(self.qdrant_path) if self.qdrant_path else self.data_path / "qdrant"
 
     @property
     def evaluation_results_path(self) -> Path:
+        """! @brief Directory for evaluation reports (default: {DATA_DIR}/evaluation_results)."""
         if self.evaluation_results_dir:
             return self.resolve(self.evaluation_results_dir)
         return self.data_path / "evaluation_results"
 
     @property
     def sqlalchemy_url(self) -> str:
+        """! @brief Database URL: database_url if set, else a SQLite file {DATA_DIR}/app.db."""
         if self.database_url:
             return self.database_url
         return f"sqlite:///{self.data_path / 'app.db'}"
 
     @property
     def max_upload_bytes(self) -> int:
+        """! @brief Upload size limit in bytes, derived from max_upload_mb."""
         return int(self.max_upload_mb * 1024 * 1024)
 
     def ensure_directories(self) -> None:
+        """!
+        @brief Create the data, upload, graph and evaluation directories, plus the Qdrant folder
+        when embedded on-disk mode is used.
+        """
         for path in (self.data_path, self.upload_path, self.graph_file.parent, self.evaluation_results_path):
             path.mkdir(parents=True, exist_ok=True)
         if not self.qdrant_url and not self.qdrant_in_memory:
@@ -147,5 +178,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return the cached settings instance."""
+    """!
+    @brief Return the cached settings instance.
+    @return The process-wide Settings object (built once, then cached).
+    """
     return Settings()
