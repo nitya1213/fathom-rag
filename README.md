@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#-quick-start-windows"><b>Quick start</b></a> ·
+  <a href="#-quick-start"><b>Quick start</b></a> ·
   <a href="#-how-a-question-is-answered"><b>How it works</b></a> ·
   <a href="#-tour-of-the-ui"><b>UI tour</b></a> ·
   <a href="#-evaluation"><b>Evaluation</b></a> ·
@@ -59,7 +59,7 @@ It runs fully on a laptop CPU, with no API key and no GPU. An LLM is optional.
 [Retrieval](#-retrieval-in-detail) ·
 [Analytics](#-numbers-from-the-dataset) ·
 [UI tour](#-tour-of-the-ui) ·
-[Quick start](#-quick-start-windows) ·
+[Quick start](#-quick-start) ·
 [API](#-api) ·
 [Evaluation](#-evaluation) ·
 [Tests](#-tests) ·
@@ -257,49 +257,122 @@ the knowledge base, look at the chunks of a document, delete it or re-index it.
 
 ---
 
-## 🚀 Quick start (Windows)
+## 🚀 Quick start
 
-Requirements: Windows 10 or 11 and about 2 GB of disk for PyTorch and the two models. No API key,
-no GPU.
+There are three ways to run Fathom. They all give the same app: the API on port 8000 and the UI on
+`http://127.0.0.1:8501`. None of them needs an API key or a GPU.
+
+| | Docker | Windows | macOS / Linux |
+|---|---|---|---|
+| **You need** | Docker | [uv](https://docs.astral.sh/uv/) | [uv](https://docs.astral.sh/uv/) |
+| **Set up once** | `docker compose pull` | `setup.ps1` | `./setup.sh` |
+| **Start** | `docker compose up` | `run.ps1` | `./run.sh` |
+| **Tested in CI on** | Ubuntu | Windows x64 | Ubuntu x64, macOS (Apple Silicon) |
+
+![Deployment: the same repository runs locally on Windows with setup.ps1 and run.ps1, on macOS and Linux with setup.sh and run.sh, or in Docker with three containers; GitHub Actions tests all three and publishes the image to ghcr.io](docs/images/deployment.png)
+
+The local setups install about 2 GB (PyTorch and the two models). The first start downloads the two
+models (about 100 MB).
+
+### Option 1: Docker (any OS)
+
+With [Docker](https://docs.docker.com/get-docker/) installed, you do not need Python or uv:
+
+```bash
+git clone https://github.com/nitya1213/fathom-rag.git
+cd fathom-rag
+docker compose pull              # prebuilt image from GitHub Container Registry
+docker compose up                # then open http://127.0.0.1:8501
+```
+
+Use `docker compose up --build` instead to build the image yourself from the source.
+
+This starts three containers:
+
+| Container | What it runs | Port |
+|---|---|---|
+| `qdrant` | Qdrant vector database in server mode | 6333 |
+| `api` | FastAPI backend | 8000 |
+| `frontend` | Streamlit UI | 8501 |
+
+- **Same versions as the local setup.** The image installs CPU-only PyTorch and the same pinned
+  `requirements.lock`, without the GPU packages.
+- **First start.** The API downloads the two models into a cached volume and indexes the sample
+  documents. The UI starts once the API reports healthy, which takes a minute or two.
+- **Data is kept.** Runtime data (database, uploads, graph) lives in Docker volumes and survives
+  restarts. `docker compose down -v` deletes it.
+- **LLM settings** (`LLM_PROVIDER`, `OPENAI_API_KEY`, ...) are read from your shell or a `.env`
+  file. An Ollama server on the host is reached at `host.docker.internal:11434`.
+
+The image is published as
+[`ghcr.io/nitya1213/fathom-rag`](https://github.com/nitya1213/fathom-rag/pkgs/container/fathom-rag)
+for `linux/amd64`. Docker Desktop on Apple Silicon runs it through emulation.
+
+| Tag | Built from |
+|---|---|
+| `latest` | every push to `main` |
+| `2.1.0`, `2.1` | each published release |
+| `sha-<commit>` | every build, so you can pin an exact version |
+
+### Option 2: Windows
+
+Windows 10 or 11, in PowerShell:
 
 ```powershell
 winget install --id astral-sh.uv -e      # once; open a new terminal afterwards
 git clone https://github.com/nitya1213/fathom-rag.git
 cd fathom-rag
-powershell -ExecutionPolicy Bypass -File .\setup.ps1   # Python 3.11 venv, CPU PyTorch, pinned deps, sample index
-powershell -ExecutionPolicy Bypass -File .\run.ps1     # API on :8000, UI on :8501, opens the browser
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+powershell -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-`setup.ps1` installs from `requirements.lock`, which pins every dependency including the indirect
-ones. It then indexes the sample documents. The first run downloads the two models (about 100 MB).
-`run.ps1` waits until both servers answer their health checks, opens the browser, and stops both
-servers on Ctrl+C. Its options are `-ApiOnly`, `-NoBrowser`, `-ApiPort` and `-UiPort`.
+### Option 3: macOS / Linux
 
-To check an install, run this while the app is running. It makes 15 end-to-end checks and leaves
-the data unchanged:
-
-```powershell
-.venv\Scripts\python.exe scripts\smoke_test.py
-```
-
-<details>
-<summary>macOS / Linux, or manual setup</summary>
+In a terminal:
 
 ```bash
-uv venv .venv --python 3.11 && source .venv/bin/activate
-uv pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-uv pip install -r requirements.lock
-cp .env.example .env
-python scripts/ingest_documents.py                 # index data/sample_documents
-uvicorn app.main:app --port 8000                   # http://127.0.0.1:8000/docs
-streamlit run frontend/streamlit_app.py            # second terminal, http://127.0.0.1:8501
+curl -LsSf https://astral.sh/uv/install.sh | sh     # once (or: brew install uv); open a new terminal
+git clone https://github.com/nitya1213/fathom-rag.git
+cd fathom-rag
+./setup.sh
+./run.sh
 ```
-</details>
 
-The commands below assume the virtual environment is active (`.\.venv\Scripts\Activate.ps1` on
-Windows).
+On an Intel Mac, use Docker: PyTorch 2.5 has no builds for Intel Macs.
 
-**Using your own data.**
+### What the scripts do
+
+**Setup** (`setup.ps1` or `setup.sh`):
+
+1. Creates `.venv` with Python 3.11. uv downloads Python if it is missing.
+2. Installs CPU-only PyTorch, then every dependency at the exact version pinned in
+   `requirements.lock`. On Linux, the lock's CUDA packages (about 3 GB) are skipped because the CPU
+   build does not need them.
+3. Creates `.env` from `.env.example`.
+4. Indexes the sample documents.
+
+**Run** (`run.ps1` or `run.sh`) starts the API and the UI, waits until both answer their health
+checks, opens the browser, and stops both on Ctrl+C. The API log is in `logs/api.log`.
+
+| | Windows | macOS / Linux |
+|---|---|---|
+| Skip indexing the samples | `setup.ps1 -SkipIngest` | `./setup.sh --skip-ingest` |
+| API only, no UI | `run.ps1 -ApiOnly` | `./run.sh --api-only` |
+| Don't open the browser | `run.ps1 -NoBrowser` | `./run.sh --no-browser` |
+| Other ports | `run.ps1 -ApiPort 8100 -UiPort 8600` | `./run.sh --api-port 8100 --ui-port 8600` |
+
+**Check an install.** While the app is running, this makes 15 end-to-end checks and leaves the data
+unchanged:
+
+```bash
+.venv/bin/python scripts/smoke_test.py            # macOS / Linux
+.venv\Scripts\python.exe scripts\smoke_test.py    # Windows
+```
+
+### Using your own data
+
+The commands below assume the virtual environment is active: `source .venv/bin/activate` on macOS
+or Linux, `.\.venv\Scripts\Activate.ps1` on Windows.
 
 - **Documents.** Put them in a folder with one sub-folder per category, then run
   `python scripts/ingest_documents.py --path my_docs/`. Add `--prune` to also remove indexed
@@ -352,50 +425,6 @@ extractive generator is used instead. Three features work only when a provider i
 - LLM rewriting of follow-up questions (without an LLM, the previous question is put in front of
   the follow-up).
 
-### Docker (any OS)
-
-With [Docker](https://docs.docker.com/get-docker/) installed, one command runs the whole stack. You
-do not need Python or uv:
-
-```bash
-git clone https://github.com/nitya1213/fathom-rag.git
-cd fathom-rag
-docker compose pull              # prebuilt image from GitHub Container Registry
-docker compose up                # then open http://127.0.0.1:8501
-```
-
-Use `docker compose up --build` instead to build the image yourself from the source.
-
-The image is published as [`ghcr.io/nitya1213/fathom-rag`](https://github.com/nitya1213/fathom-rag/pkgs/container/fathom-rag)
-for `linux/amd64`. Docker Desktop on Apple Silicon runs it through emulation.
-
-| Tag | Built from |
-|---|---|
-| `latest` | every push to `main` |
-| `2.1.0`, `2.1` | each published release |
-| `sha-<commit>` | every build, so you can pin an exact version |
-
-This starts three containers:
-
-| Container | What it runs | Port |
-|---|---|---|
-| `qdrant` | Qdrant vector database in server mode | 6333 |
-| `api` | FastAPI backend | 8000 |
-| `frontend` | Streamlit UI | 8501 |
-
-- **Same versions as the local setup.** The image installs CPU-only PyTorch and the same pinned
-  `requirements.lock`, without the GPU packages.
-- **First start.** The API downloads the two models into a cached volume and indexes the sample
-  documents. The UI starts once the API reports healthy, which takes a minute or two.
-- **Data is kept.** Runtime data (database, uploads, graph) lives in Docker volumes and survives
-  restarts. `docker compose down -v` deletes it.
-- **LLM settings** (`LLM_PROVIDER`, `OPENAI_API_KEY`, ...) are read from your shell or a `.env`
-  file. An Ollama server on the host is reached at `host.docker.internal:11434`.
-
-> [!NOTE]
-> Every push builds the image in CI, starts all three containers and runs the 15-check smoke test
-> against them.
-
 ---
 
 ## 🔌 API
@@ -440,7 +469,7 @@ but never returned to the client.
 
 ## 📏 Evaluation
 
-```powershell
+```bash
 python scripts/validate_eval_dataset.py   # dataset integrity: counts, IDs, evidence present, analytics reproducible
 python scripts/evaluate_rag.py --k 5      # with the API stopped (embedded Qdrant), or POST /evaluation/run
 ```
@@ -517,20 +546,22 @@ limitations.
 
 ## ✅ Tests
 
-```powershell
+```bash
 pytest                          # fast offline suite: hashing embeddings, lexical reranker, mock LLM, in-memory Qdrant
 pytest -m slow                  # 7 tests with the real MiniLM embedder and cross-encoder
-ruff check .; ruff format --check .
+ruff check . && ruff format --check .
 python scripts/smoke_test.py    # 15 end-to-end checks against the running app
 ```
 
 No test calls a paid API. The LLM providers are tested against `httpx.MockTransport`.
 
-CI runs two jobs on every push:
+Every push runs these checks on GitHub Actions:
 
-- ruff and the fast suite on `windows-latest`, using the same lock file as `setup.ps1`;
-- a Docker job on `ubuntu-latest` that builds the image, starts the full stack and runs the smoke
-  test against it.
+| Job | Runs on | What it checks |
+|---|---|---|
+| `test` | Windows, Ubuntu, macOS | The real setup script, ruff, the offline suite, then the real launcher (`run.ps1` / `run.sh`) and the smoke test against the running app |
+| `docker` | Ubuntu | Builds the image, starts Qdrant + API + UI with `docker compose`, runs the smoke test |
+| `Publish image` | Ubuntu | Pushes the image to `ghcr.io/nitya1213/fathom-rag` |
 
 ---
 
@@ -545,10 +576,15 @@ their Doxygen text is in `##` comment blocks instead.
 
 To build the HTML reference:
 
-```powershell
-winget install --id DimitriVanHeesch.Doxygen -e
-doxygen Doxyfile                # writes docs/api/html/index.html (git-ignored)
+```bash
+winget install --id DimitriVanHeesch.Doxygen -e   # Windows
+brew install doxygen                              # macOS
+sudo apt install doxygen                          # Debian / Ubuntu
+
+doxygen Doxyfile                                  # writes docs/api/html/index.html (git-ignored)
 ```
+
+Each release also has the generated reference attached as a zip.
 
 The diagrams in this README are draw.io files in [`docs/diagrams/`](docs/diagrams/). Open them in
 [draw.io](https://www.drawio.com/) to edit them. The PNG exports are in
@@ -578,8 +614,12 @@ scripts/          ingest_documents, rebuild_index, evaluate_rag, validate_eval_d
 data/             sample_documents/{domain}/, structured CSV + schema, evaluation dataset
 tests/            unit, integration and evaluation tests
 docs/             architecture, RAG pipeline, advanced features, evaluation, diagrams, images
-setup.ps1, run.ps1  Windows setup and launcher; requirements.lock pins every dependency
-Doxyfile          Doxygen configuration for the code reference
+setup.ps1, run.ps1        Windows setup and launcher
+setup.sh, run.sh          macOS / Linux setup and launcher
+requirements.lock         every dependency pinned (installed by all setups and the Docker image)
+Dockerfile, docker-compose.yml   container image and the three-container stack
+.github/workflows/        CI on Windows, Ubuntu and macOS; Docker check; image publishing
+Doxyfile                  Doxygen configuration for the code reference
 ```
 
 Further reading:

@@ -6,23 +6,50 @@ on:
 
 jobs:
   test:
-    runs-on: windows-latest
+    # Uses the same scripts a user runs: setup.ps1 / setup.sh, then run.ps1 / run.sh, on all three OSes.
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Install (CPU PyTorch + locked dependencies)
+      - name: Setup (CPU PyTorch, locked dependencies, sample index)
         run: |
-          uv venv .venv --python 3.11
-          uv pip install --python .venv torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-          uv pip install --python .venv -r requirements.lock
-      - name: Lint
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -ExecutionPolicy Bypass -File ./setup.ps1
+          else
+            ./setup.sh
+          fi
+      - name: Lint and offline test suite
         run: |
-          .venv\Scripts\python.exe -m ruff check .
-          .venv\Scripts\python.exe -m ruff format --check .
-      - name: Tests (offline suite)
-        run: .venv\Scripts\python.exe -m pytest
-        env:
-          PYTHONUTF8: "1"
+          if [ "$RUNNER_OS" = Windows ]; then PY=.venv/Scripts/python.exe; else PY=.venv/bin/python; fi
+          $PY -m ruff check .
+          $PY -m ruff format --check .
+          $PY -m pytest
+      - name: Start the app with the launcher and smoke-test it
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            PY=.venv/Scripts/python.exe
+            powershell -ExecutionPolicy Bypass -File ./run.ps1 -NoBrowser > run.log 2>&1 &
+          else
+            PY=.venv/bin/python
+            ./run.sh --no-browser > run.log 2>&1 &
+          fi
+          for i in $(seq 120); do curl -sf http://127.0.0.1:8501/_stcore/health > /dev/null && break; sleep 2; done
+          $PY scripts/smoke_test.py
+          curl --fail --silent --show-error http://127.0.0.1:8501/_stcore/health
+      - name: Launcher logs on failure
+        if: failure()
+        run: cat run.log logs/api.err.log 2>/dev/null | tail -n 80
 
   docker:
     # Builds the image and starts the full stack (Qdrant server + API + UI) the way a user would,

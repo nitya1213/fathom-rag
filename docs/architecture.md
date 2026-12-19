@@ -101,18 +101,42 @@ hybrid RAG, recording the fallback in the reasoning steps (`fallback_used=true`)
 
 | Store | What | Notes |
 |---|---|---|
-| SQLite (`<DATA_DIR>/app.db`, SQLAlchemy 2) | Documents, chunks (text + metadata), chat messages, evaluation runs | WAL mode; `DATABASE_URL` can point to another SQLAlchemy database |
-| Qdrant (`<DATA_DIR>/qdrant` embedded, or `QDRANT_URL`) | One point per chunk: 384-d cosine vector + payload | Embedded mode allows one process; server mode for Docker/multi-process |
-| Knowledge graph (`<DATA_DIR>/graph/knowledge_graph.json`) | `MultiDiGraph` of entities and typed relations with per-document provenance | Loaded into memory; a Neo4j store could replace `NetworkXGraphStore` by implementing its public methods |
+| SQLite (`{DATA_DIR}/app.db`, SQLAlchemy 2) | Documents, chunks (text + metadata), chat messages, evaluation runs | WAL mode; `DATABASE_URL` can point to another SQLAlchemy database |
+| Qdrant (`{DATA_DIR}/qdrant` embedded, or `QDRANT_URL`) | One point per chunk: 384-d cosine vector + payload | Embedded mode allows one process; server mode (`QDRANT_URL`) in Docker and for several processes |
+| Knowledge graph (`{DATA_DIR}/graph/knowledge_graph.json`) | `MultiDiGraph` of entities and typed relations with per-document provenance | Loaded into memory; a Neo4j store could replace `NetworkXGraphStore` by implementing its public methods |
 | BM25 index | In-memory, built from SQLite chunks | Rebuilt automatically when the corpus fingerprint changes |
-| Uploads (`<DATA_DIR>/uploads`) | Original files | Used by re-chunking |
+| Uploads (`{DATA_DIR}/uploads`) | Original files | Used by re-chunking |
 | Structured dataset (`ANALYTICS_DATASET_PATH`) | CSV plus optional `<name>.schema.json` | Read-only; loaded into pandas on first use |
 
 `DATA_DIR` defaults to `data/`; several knowledge bases can be kept side by side by pointing it at
-different directories (the local `.env` uses `data/kb`).
+different directories.
 
 SQLite is the source of truth for chunk text; Qdrant and BM25 are indexes over it. This is why
 `/documents/reindex` can rebuild vectors (and, with `rechunk`, chunks) from stored data.
+
+## Running and deployment
+
+![Deployment: local on Windows (setup.ps1, run.ps1), local on macOS or Linux (setup.sh, run.sh), or Docker (qdrant, api and frontend containers); GitHub Actions tests all three and publishes the image](images/deployment.png)
+
+The same code runs in three ways. Only the storage and process layout differ:
+
+| | Windows (local) | macOS / Linux (local) | Docker (any OS) |
+|---|---|---|---|
+| Setup | `setup.ps1` | `setup.sh` | `docker compose pull` or `--build` |
+| Launch | `run.ps1` | `run.sh` | `docker compose up` |
+| Processes | uvicorn + Streamlit, started and stopped together | same | three containers: `qdrant`, `api`, `frontend` |
+| Qdrant | embedded, files in `{DATA_DIR}/qdrant` | embedded | server mode (`QDRANT_URL=http://qdrant:6333`) |
+| Runtime data | `data/` in the repository folder | `data/` | Docker volumes `app_data`, `qdrant_storage`, `model_cache` |
+| PyTorch | CPU wheel | CPU wheel; the lock's CUDA packages are skipped on Linux | CPU wheel, CUDA packages skipped |
+
+All three install from the same `requirements.lock`, so every package has the same version. CI
+runs the real setup and launch scripts on Windows, Ubuntu and macOS and smoke-tests the running app.
+A separate job does the same for the Docker stack. Each push to `main` publishes the image to
+`ghcr.io/nitya1213/fathom-rag`.
+
+The UI always reaches the API over HTTP (`API_BASE_URL`): `http://127.0.0.1:8000` locally,
+`http://api:8000` between containers. The launchers use `127.0.0.1` rather than `localhost`,
+because Windows resolves `localhost` to the IPv6 address first while uvicorn listens on IPv4.
 
 ## Key design decisions
 
@@ -168,7 +192,8 @@ calculations, the agent tool trace, the evidence assessment, validation verdict 
 - Secrets come only from environment variables (`SecretStr` in settings, never logged).
 - Prompt-injection phrasing ("ignore previous instructions") is routed to a refusal; retrieved text
   is placed in delimited, numbered context blocks, and the system prompt restricts answers to them.
-- The API has no authentication and allows all CORS origins: intended for local/private use.
+- The API has no authentication: it is intended for local or private-network use. CORS is off
+  unless `CORS_ORIGINS` lists the allowed origins.
 
 ## Scaling notes
 
