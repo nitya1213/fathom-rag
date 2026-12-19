@@ -1,52 +1,74 @@
-# Fathom
+<p align="center">
+  <img src="docs/images/banner.svg" alt="Fathom: cited answers from your documents and data" width="100%">
+</p>
 
-[![CI](https://github.com/nitya1213/fathom-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/nitya1213/fathom-rag/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/nitya1213/fathom-rag/actions/workflows/ci.yml"><img src="https://github.com/nitya1213/fathom-rag/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/nitya1213/fathom-rag/releases/latest"><img src="https://img.shields.io/github/v/release/nitya1213/fathom-rag?color=2ec4b6" alt="Release"></a>
+  <img src="https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
+  <img src="https://img.shields.io/badge/Qdrant-DC244C?logo=qdrant&logoColor=white" alt="Qdrant">
+  <img src="https://img.shields.io/badge/runs%20on-CPU%2C%20no%20API%20key-0b3954" alt="Runs on CPU, no API key">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="#-quick-start-windows"><b>Quick start</b></a> ·
+  <a href="#-how-a-question-is-answered"><b>How it works</b></a> ·
+  <a href="#-tour-of-the-ui"><b>UI tour</b></a> ·
+  <a href="#-evaluation"><b>Evaluation</b></a> ·
+  <a href="docs/architecture.md"><b>Docs</b></a>
+</p>
 
 Fathom answers questions about a collection of documents (PDF, TXT, Markdown) and a table of data
 (CSV). Every sentence in an answer **cites the exact passage it came from**. When the documents
 do not contain the answer, Fathom **says so instead of guessing**. Numbers are **computed with
 checked pandas operations** and never made up by a language model.
 
+<p align="center">
+  <img src="docs/images/ui-chat-answer.png" alt="Fathom answering a comparison question with citations" width="92%">
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><h3>📎 Cited answers</h3>Each claim ends with <code>[n]</code>, pointing to the passage, document, section and page it came from.</td>
+    <td width="33%" valign="top"><h3>🛑 Honest refusals</h3>An evidence gate runs before any answer is written. Weak evidence means "not in the knowledge base", not a guess.</td>
+    <td width="33%" valign="top"><h3>🔀 Hybrid retrieval</h3>BM25 and MiniLM vectors merged with Reciprocal Rank Fusion, then reranked by a cross-encoder.</td>
+  </tr>
+  <tr>
+    <td valign="top"><h3>🧩 Multi-part questions</h3>"Compare A and B" is split into parts. Each part is retrieved on its own and checked for coverage.</td>
+    <td valign="top"><h3>📊 Real numbers</h3>Questions about data become a validated query run as explicit pandas code, cited as <code>[A1]</code>.</td>
+    <td valign="top"><h3>🔍 Transparent</h3>"How this answer was produced" shows the route, scores, coverage, tool calls and timings.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <b>V2 on the 80-question evaluation set</b><br>
+  <code>Recall@5 0.960</code> · <code>Hit@1 0.943</code> · <code>Faithfulness 0.986</code> · <code>Completeness 0.985</code> · <code>Unanswerable declined 4 / 5</code>
+</p>
+
 It runs fully on a laptop CPU, with no API key and no GPU. An LLM is optional.
 
-![Fathom answering a comparison question with citations](docs/images/ui-chat-answer.png)
-
 **Contents:**
-[What it does](#what-it-does) ·
-[Architecture](#architecture) ·
-[How a document is indexed](#how-a-document-is-indexed) ·
-[How a question is answered](#how-a-question-is-answered) ·
-[Retrieval in detail](#retrieval-in-detail) ·
-[Numbers from the dataset](#numbers-from-the-dataset) ·
-[Tour of the UI](#tour-of-the-ui) ·
-[Quick start](#quick-start-windows) ·
-[API](#api) ·
-[Evaluation](#evaluation) ·
-[Tests](#tests) ·
-[Code documentation](#code-documentation) ·
-[Project layout](#project-layout) ·
-[Limitations](#limitations)
+[Two versions](#-two-versions-one-codebase) ·
+[Architecture](#-architecture) ·
+[Indexing](#-how-a-document-is-indexed) ·
+[Answering](#-how-a-question-is-answered) ·
+[Retrieval](#-retrieval-in-detail) ·
+[Analytics](#-numbers-from-the-dataset) ·
+[UI tour](#-tour-of-the-ui) ·
+[Quick start](#-quick-start-windows) ·
+[API](#-api) ·
+[Evaluation](#-evaluation) ·
+[Tests](#-tests) ·
+[Code docs](#-code-documentation) ·
+[Layout](#-project-layout) ·
+[Limitations](#-limitations)
 
 ---
 
-## What it does
-
-- **Cited answers.** Each claim ends with `[n]`, which points to a numbered passage. The UI shows
-  the passage, its document, its section and its page.
-- **Honest refusals.** A relevance check (the "evidence gate") runs before any answer is written.
-  If no passage is relevant enough, the answer is "The knowledge base does not contain sufficient
-  information to answer this question."
-- **Questions with several parts.** "Compare BM25 and vector search" is split into its parts. Each
-  part is searched on its own, and Fathom checks that every part is covered by evidence.
-- **Questions about numbers.** "Which region has the highest total revenue?" goes to an analytics
-  engine. It turns the question into a validated query, runs plain pandas code on it, and cites the
-  result as `[A1]`.
-- **Not tied to one subject.** Documents are grouped by folder. The analytics vocabulary (measures,
-  dimensions, synonyms) is read from a schema file next to the CSV, or inferred from its columns.
-  Example questions in the UI are generated from the data.
-- **Transparent.** Each answer has a "How this answer was produced" panel. It shows the route, the
-  retrieval strategy, the reranker scores, the coverage of each part, the tool calls and the
-  timings.
+## 💡 Two versions, one codebase
 
 The project is one codebase with **two versions**, so the effect of each technique can be measured:
 
@@ -68,7 +90,7 @@ data is used.
 
 ---
 
-## Architecture
+## 🧱 Architecture
 
 ![Architecture: Streamlit and HTTP clients call FastAPI, which calls five services, which use the core components and storage](docs/images/architecture.png)
 
@@ -95,7 +117,7 @@ More detail: [`docs/architecture.md`](docs/architecture.md).
 
 ---
 
-## How a document is indexed
+## 📥 How a document is indexed
 
 ![Ingestion: validate, extract text, clean, chunk; then persist to SQLite, embed into Qdrant, extract entities into the knowledge graph](docs/images/ingestion.png)
 
@@ -119,7 +141,7 @@ moment cannot both insert the same document.
 
 ---
 
-## How a question is answered
+## 🧭 How a question is answered
 
 ![Question flow: V2 rewrites follow-ups, analyses the question, routes it to hybrid retrieval or the analytics engine, reranks, checks coverage, applies the evidence gate, generates and validates. V1 embeds, searches Qdrant, applies a cosine gate, generates and validates.](docs/images/query-flow.png)
 
@@ -133,7 +155,7 @@ moment cannot both insert the same document.
 3. **Router.** Rules decide whether the question is about documents, numbers or both. With an LLM
    configured, the router can also ask the LLM.
 4. **Retrieve each part.** Uses hybrid retrieval and cross-encoder reranking (see
-   [next section](#retrieval-in-detail)).
+   [next section](#-retrieval-in-detail)).
 5. **Coverage check.** If a part has no supporting passage, Fathom searches again for that part
    alone (the dashed loop).
 6. **Evidence gate.** If the best reranker score is below the threshold, Fathom refuses.
@@ -155,7 +177,7 @@ More detail: [`docs/rag_pipeline.md`](docs/rag_pipeline.md) (V1) and
 
 ---
 
-## Retrieval in detail
+## 🔎 Retrieval in detail
 
 ![Retrieval: BM25 and dense search each return 20 candidates, merged by Reciprocal Rank Fusion, reranked by the cross-encoder, top 5 kept, then the evidence gate](docs/images/retrieval.png)
 
@@ -181,7 +203,7 @@ intermediate score:
 
 ---
 
-## Numbers from the dataset
+## 📊 Numbers from the dataset
 
 ![Analytics: the question is parsed by rules into an AnalyticsQuery, validated, run as explicit pandas code, and returned as a table, summary and chart](docs/images/analytics.png)
 
@@ -205,7 +227,7 @@ margin are computed as `sum(profit) / sum(revenue)`, not as an average of per-ro
 
 ---
 
-## Tour of the UI
+## 💻 Tour of the UI
 
 **Chat.** On the left are the V1/V2 switch, the retrieval strategy
 (auto/hybrid/semantic/keyword/graph), the reranker and planner toggles, top-k and a document
@@ -234,7 +256,7 @@ the knowledge base, look at the chunks of a document, delete it or re-index it.
 
 ---
 
-## Quick start (Windows)
+## 🚀 Quick start (Windows)
 
 Requirements: Windows 10 or 11 and about 2 GB of disk for PyTorch and the two models. No API key,
 no GPU.
@@ -291,12 +313,13 @@ Windows).
 The sample data is committed. `python scripts/generate_sample_data.py` regenerates the CSV, its
 schema and the four PDFs byte for byte, so document and chunk IDs stay stable.
 
-**Embedded Qdrant allows only one process.** With `QDRANT_URL` unset, vectors live in
-`{DATA_DIR}/qdrant`, and only one process can open them. You have three options:
-
-- run the ingestion and evaluation scripts while the app is stopped;
-- use the matching API endpoints or UI pages while the app runs;
-- point `QDRANT_URL` at a Qdrant server.
+> [!IMPORTANT]
+> **Embedded Qdrant allows only one process.** With `QDRANT_URL` unset, vectors live in
+> `{DATA_DIR}/qdrant`, and only one process can open them. You have three options:
+>
+> - run the ingestion and evaluation scripts while the app is stopped;
+> - use the matching API endpoints or UI pages while the app runs;
+> - point `QDRANT_URL` at a Qdrant server.
 
 ### Optional: an LLM
 
@@ -316,8 +339,9 @@ LLM_PROVIDER=ollama
 OLLAMA_MODEL=llama3.1:8b
 ```
 
-Keys are read only from the environment or `.env`. They are never written in the code, and `.env`
-is git-ignored.
+> [!TIP]
+> Keys are read only from the environment or `.env`. They are never written in the code, and
+> `.env` is git-ignored.
 
 LLM output still goes through the citation check and the validator. If the LLM call fails, the
 extractive generator is used instead. Three features work only when a provider is configured:
@@ -334,13 +358,18 @@ docker compose up --build
 ```
 
 This starts Qdrant in server mode, the API (port 8000) and the UI (port 8501).
-*The Docker setup has not been built or run yet; the local setup above is the tested path.*
+
+> [!NOTE]
+> The Docker setup has not been built or run yet. The local setup above is the tested path.
 
 ---
 
-## API
+## 🔌 API
 
 FastAPI serves the API. Interactive docs are at `http://127.0.0.1:8000/docs`.
+
+<details>
+<summary><b>All 18 endpoints</b></summary>
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -363,6 +392,8 @@ FastAPI serves the API. Interactive docs are at `http://127.0.0.1:8000/docs`.
 | GET | `/evaluation/questions` | Labelled evaluation questions (`?category=`, `?domain=`) |
 | GET | `/evaluation/results` | Previous evaluation runs |
 
+</details>
+
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/chat -Method Post -ContentType application/json `
   -Body '{"question": "How is customer churn rate calculated?", "mode": "v2"}'
@@ -373,7 +404,7 @@ but never returned to the client.
 
 ---
 
-## Evaluation
+## 📏 Evaluation
 
 ```powershell
 python scripts/validate_eval_dataset.py   # dataset integrity: counts, IDs, evidence present, analytics reproducible
@@ -436,12 +467,13 @@ search, and about 0.2 s with reranking.
 - The coverage work alone raised keyword recall from 0.750 to 0.819. It raised comparisons from
   0.867 to 0.950 and summaries from 0.500 to 0.733.
 
-**Weak areas and caveats.**
-
-- Retrieving several documents with one query is still the weakest area (recall@5 0.77–0.87).
-- The knowledge graph does not change retrieval results on this corpus.
-- The questions were written for this corpus, and the query-analysis rules were developed against
-  them, so the numbers are optimistic.
+> [!CAUTION]
+> **Weak areas and caveats.**
+>
+> - Retrieving several documents with one query is still the weakest area (recall@5 0.77–0.87).
+> - The knowledge graph does not change retrieval results on this corpus.
+> - The questions were written for this corpus, and the query-analysis rules were developed
+>   against them, so the numbers are optimistic.
 
 The full results are in [`docs/evaluation.md`](docs/evaluation.md): every configuration, k = 1, 3
 and 5, results by category and by domain, the failure analysis, and the optional LLM judge with its
@@ -449,7 +481,7 @@ limitations.
 
 ---
 
-## Tests
+## ✅ Tests
 
 ```powershell
 pytest                          # fast offline suite: hashing embeddings, lexical reranker, mock LLM, in-memory Qdrant
@@ -463,7 +495,7 @@ and the fast suite on `windows-latest`, using the same lock file as `setup.ps1`.
 
 ---
 
-## Code documentation
+## 📚 Code documentation
 
 Every module, class and function has a **Doxygen-style** comment. These include `@file`, `@brief`,
 `@param`, `@return` and `@throws`, plus `@par Fields` for models.
@@ -485,7 +517,7 @@ The diagrams in this README are draw.io files in [`docs/diagrams/`](docs/diagram
 
 ---
 
-## Project layout
+## 📁 Project layout
 
 ```
 app/
@@ -520,7 +552,7 @@ Further reading:
 
 ---
 
-## Limitations
+## 🚧 Limitations
 
 - **Retrieving several documents.** When one document matches a question well, it can fill the
   whole top k and push out a second document that is also needed (recall@5 0.77–0.87 for a single
@@ -563,6 +595,8 @@ Further reading:
 
 ---
 
-## License
+## 📄 License
 
 [MIT](LICENSE) © 2026 nitya
+
+<p align="center"><sub>Built by nitya · if Fathom is useful to you, a ⭐ helps others find it.</sub></p>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b3954"/>
+      <stop offset="0.55" stop-color="#08263f"/>
+      <stop offset="1" stop-color="#04121f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.55" r="0.45">
+      <stop offset="0" stop-color="#2ec4b6" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#2ec4b6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#9ff3e8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="18" fill="url(#sea)"/>
+  <rect width="1280" height="400" rx="18" fill="url(#glow)"/>
+
+  <!-- depth soundings -->
+  <g stroke="#5fd3c8" stroke-opacity="0.10" stroke-width="1">
+    <path d="M0 300 C 200 280, 400 320, 640 300 S 1080 280, 1280 305" fill="none"/>
+    <path d="M0 330 C 220 315, 420 350, 660 332 S 1100 312, 1280 338" fill="none"/>
+    <path d="M0 360 C 240 348, 440 378, 680 362 S 1120 344, 1280 368" fill="none"/>
+  </g>
+
+  <!-- sonar pulse -->
+  <g transform="translate(1000 215)" fill="none" stroke="#2ec4b6">
+    <circle r="34" stroke-opacity="0.9" stroke-width="3"/>
+    <circle r="70" stroke-opacity="0.55" stroke-width="2"/>
+    <circle r="108" stroke-opacity="0.32" stroke-width="2"/>
+    <circle r="148" stroke-opacity="0.16" stroke-width="2"/>
+    <path d="M0 0 L 150 -60" stroke="#9ff3e8" stroke-opacity="0.7" stroke-width="2"/>
+    <circle r="7" fill="#9ff3e8" stroke="none"/>
+    <circle cx="92" cy="-37" r="6" fill="#ffbf69" stroke="none"/>
+    <circle cx="-60" cy="84" r="5" fill="#ffbf69" stroke="none" fill-opacity="0.8"/>
+    <circle cx="40" cy="118" r="4" fill="#ffbf69" stroke="none" fill-opacity="0.6"/>
+  </g>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="80" y="170" font-size="104" font-weight="700" fill="url(#word)" letter-spacing="2">Fathom</text>
+    <text x="84" y="222" font-size="28" fill="#cfe9f2">Cited answers from your documents and data.</text>
+    <text x="84" y="258" font-size="22" fill="#8fb8c9">Says so when it doesn't know. Runs on a laptop CPU.</text>
+
+    <g font-size="17" font-weight="600">
+      <rect x="84" y="296" width="172" height="36" rx="18" fill="#2ec4b6" fill-opacity="0.16" stroke="#2ec4b6" stroke-opacity="0.6"/>
+      <text x="170" y="320" text-anchor="middle" fill="#9ff3e8">Hybrid retrieval</text>
+      <rect x="270" y="296" width="176" height="36" rx="18" fill="#2ec4b6" fill-opacity="0.16" stroke="#2ec4b6" stroke-opacity="0.6"/>
+      <text x="358" y="320" text-anchor="middle" fill="#9ff3e8">Evidence gate</text>
+      <rect x="460" y="296" width="182" height="36" rx="18" fill="#2ec4b6" fill-opacity="0.16" stroke="#2ec4b6" stroke-opacity="0.6"/>
+      <text x="551" y="320" text-anchor="middle" fill="#9ff3e8">Claim validator</text>
+      <rect x="656" y="296" width="202" height="36" rx="18" fill="#ffbf69" fill-opacity="0.14" stroke="#ffbf69" stroke-opacity="0.6"/>
+      <text x="757" y="320" text-anchor="middle" fill="#ffd9a3">Validated analytics</text>
+    </g>
+  </g>
+</svg>
